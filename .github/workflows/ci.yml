@@ -261,10 +261,23 @@ jobs:
 
       - name: Verify and package runtime
         run: |
-          test -s macemu/BasiliskII/src/Unix/BasiliskII.js
-          test -s macemu/BasiliskII/src/Unix/BasiliskII.wasm
+          cd macemu/BasiliskII/src/Unix
+          echo "Files produced by the Emscripten linker:"
+          ls -lh BasiliskII*
+          # This upstream Makefile links to the extensionless target "BasiliskII".
+          # Emscripten writes the JavaScript loader to that exact filename.
+          if [ -s BasiliskII.js ]; then
+            cp BasiliskII.js ../../../..//classic-mac-engine.js.tmp
+          elif [ -s BasiliskII ]; then
+            cp BasiliskII ../../../..//classic-mac-engine.js.tmp
+          else
+            echo "Could not find the Basilisk II JavaScript loader."
+            exit 1
+          fi
+          test -s BasiliskII.wasm
+          cd ../../../../
           mkdir -p classic-mac-engine
-          cp macemu/BasiliskII/src/Unix/BasiliskII.js classic-mac-engine/
+          cp classic-mac-engine.js.tmp classic-mac-engine/BasiliskII.js
           cp macemu/BasiliskII/src/Unix/BasiliskII.wasm classic-mac-engine/
           cp macemu/BasiliskII/COPYING classic-mac-engine/BASILISKII-LICENSE.txt
           ls -lh classic-mac-engine/
