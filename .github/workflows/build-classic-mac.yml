@@ -2,6 +2,11 @@ name: Build Classic Mac Emulator (Basilisk II)
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - classic-mac-test
+    paths:
+      - ".github/workflows/build-classic-mac.yml"
 
 permissions:
   contents: read
@@ -9,10 +14,12 @@ permissions:
 jobs:
   build-basilisk:
     runs-on: ubuntu-22.04
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - name: Checkout Checker VM repository
         uses: actions/checkout@v4
+        with:
+          ref: classic-mac-test
 
       - name: Checkout Basilisk II WebAssembly source
         uses: actions/checkout@v4
@@ -25,7 +32,7 @@ jobs:
       - name: Install build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential autoconf automake libtool pkg-config gettext
+          sudo apt-get install -y build-essential autoconf automake libtool libtool-bin pkg-config gettext
 
       - name: Set up Emscripten
         uses: mymindstorm/setup-emsdk@v14
