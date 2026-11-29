@@ -224,13 +224,22 @@ jobs:
         run: |
           test -f _em_build_mpfr.sh
           chmod +x _em_build_mpfr.sh
-          # Use writable runner storage instead of the upstream script's /emlibs.
           export EM_LIBS="${RUNNER_TEMP}/emlibs"
-          # Point the upstream script at this runner's Emscripten install and writable library prefix.
-          sed -i 's|^source /emsdk/emsdk_env.sh$|source "${EMSDK}/emsdk_env.sh"|' _em_build_mpfr.sh
-          sed -i "s|/emlibs|${EM_LIBS}|g" _em_build_mpfr.sh
-          # Avoid gmplib.org, which is timing out from GitHub-hosted runners.
-          sed -i 's|wget https://gmplib.org/download/gmp/gmp-6.2.1.tar.lz|curl --fail --location --retry 5 --retry-all-errors --connect-timeout 20 --output gmp-6.2.1.tar.lz https://ftp.gnu.org/gnu/gmp/gmp-6.2.1.tar.lz || curl --fail --location --retry 5 --retry-all-errors --connect-timeout 20 --output gmp-6.2.1.tar.lz https://mirrors.kernel.org/gnu/gmp/gmp-6.2.1.tar.lz|' _em_build_mpfr.sh
+          mkdir -p "${EM_LIBS}"
+          echo "EM_LIBS=${EM_LIBS}" >> "${GITHUB_ENV}"
+          # Patch the upstream helper with Python to avoid fragile sed quoting.
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("_em_build_mpfr.sh")
+          s = p.read_text()
+          s = s.replace("source /emsdk/emsdk_env.sh", 'source "${EMSDK}/emsdk_env.sh"')
+          s = s.replace("/emlibs", "${RUNNER_TEMP}/emlibs")
+          s = s.replace(
+              "wget https://gmplib.org/download/gmp/gmp-6.2.1.tar.lz",
+              "curl --fail --location --retry 5 --retry-all-errors --connect-timeout 20 --output gmp-6.2.1.tar.lz https://ftp.gnu.org/gnu/gmp/gmp-6.2.1.tar.lz || curl --fail --location --retry 5 --retry-all-errors --connect-timeout 20 --output gmp-6.2.1.tar.lz https://mirrors.kernel.org/gnu/gmp/gmp-6.2.1.tar.lz"
+          )
+          p.write_text(s)
+          PY
           ./_em_build_mpfr.sh
           test -s "${EM_LIBS}/include/mpfr.h"
           test -s "${EM_LIBS}/include/gmp.h"
@@ -239,7 +248,10 @@ jobs:
 
       - name: Configure WebAssembly build
         working-directory: macemu/BasiliskII/src/Unix
-        run: ./_emconfigure.sh
+        run: |
+          # Make the locally built GMP/MPFR headers and libraries visible to configure.
+          sed -i '/export LDFLAGS=/a export CPPFLAGS="$CPPFLAGS -I${EM_LIBS}/include"\nexport LDFLAGS="$LDFLAGS -L${EM_LIBS}/lib"' _emconfigure.sh
+          ./_emconfigure.sh
 
       - name: Compile Basilisk II
         working-directory: macemu/BasiliskII/src/Unix
