@@ -203,7 +203,7 @@ jobs:
       - name: Install build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential autoconf automake libtool libtool-bin pkg-config gettext
+          sudo apt-get install -y build-essential autoconf automake libtool libtool-bin pkg-config gettext lzip
 
       - name: Set up Emscripten
         uses: mymindstorm/setup-emsdk@v14
@@ -218,6 +218,17 @@ jobs:
           ./_embootstrap.sh
           # Autoconf must be told explicitly that Emscripten is a cross compiler.
           sed -i 's|--build="asmjs-unknown-linux-gnu"|--build="asmjs-unknown-linux-gnu" --host="wasm32-unknown-emscripten"|' _emconfigure.sh
+
+      - name: Build GMP and MPFR for WebAssembly
+        working-directory: macemu/BasiliskII/src/Unix
+        run: |
+          test -f _em_build_mpfr.sh
+          chmod +x _em_build_mpfr.sh
+          ./_em_build_mpfr.sh
+          test -s /emlibs/include/mpfr.h
+          test -s /emlibs/include/gmp.h
+          test -s /emlibs/lib/libmpfr.a
+          test -s /emlibs/lib/libgmp.a
 
       - name: Configure WebAssembly build
         working-directory: macemu/BasiliskII/src/Unix
