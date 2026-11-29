@@ -1,0 +1,72 @@
+name: Build Classic Mac Emulator (Basilisk II)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-basilisk:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    steps:
+      - name: Checkout Checker VM repository
+        uses: actions/checkout@v4
+
+      - name: Checkout Basilisk II WebAssembly source
+        uses: actions/checkout@v4
+        with:
+          repository: mihaip/macemu
+          ref: infinite-mac-kanjitalk755
+          path: macemu
+          submodules: recursive
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential autoconf automake libtool pkg-config gettext
+
+      - name: Set up Emscripten
+        uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: 3.1.64
+          actions-cache-folder: emsdk-cache
+
+      - name: Generate native CPU support files
+        working-directory: macemu/BasiliskII/src/Unix
+        run: |
+          chmod +x _embootstrap.sh _emconfigure.sh
+          ./_embootstrap.sh
+
+      - name: Configure WebAssembly build
+        working-directory: macemu/BasiliskII/src/Unix
+        run: ./_emconfigure.sh
+
+      - name: Compile Basilisk II
+        working-directory: macemu/BasiliskII/src/Unix
+        run: |
+          source "${EMSDK}/emsdk_env.sh"
+          make -j2
+
+      - name: Verify emulator outputs
+        working-directory: macemu/BasiliskII/src/Unix
+        run: |
+          test -s BasiliskII.js
+          test -s BasiliskII.wasm
+          ls -lh BasiliskII.js BasiliskII.wasm
+
+      - name: Package emulator runtime
+        run: |
+          mkdir -p classic-mac-engine
+          cp macemu/BasiliskII/src/Unix/BasiliskII.js classic-mac-engine/
+          cp macemu/BasiliskII/src/Unix/BasiliskII.wasm classic-mac-engine/
+          cp macemu/BasiliskII/COPYING classic-mac-engine/BASILISKII-LICENSE.txt
+
+      - name: Upload runtime artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: classic-mac-engine
+          path: classic-mac-engine/
+          if-no-files-found: error
+          retention-days: 14
