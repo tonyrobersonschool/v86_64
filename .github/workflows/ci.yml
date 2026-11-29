@@ -189,7 +189,7 @@ jobs:
   build-basilisk:
     name: Build Classic Mac (Basilisk II)
     if: github.ref == 'refs/heads/classic-mac-test'
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
       - name: Checkout Basilisk II WebAssembly source
@@ -208,7 +208,7 @@ jobs:
       - name: Set up Emscripten
         uses: mymindstorm/setup-emsdk@v14
         with:
-          version: 3.1.64
+          version: 6.0.11
           actions-cache-folder: emsdk-cache
 
       - name: Generate native CPU support files
@@ -216,8 +216,6 @@ jobs:
         run: |
           chmod +x _embootstrap.sh _emconfigure.sh
           ./_embootstrap.sh
-          # Autoconf must be told explicitly that Emscripten is a cross compiler.
-          sed -i 's|--build="asmjs-unknown-linux-gnu"|--build="asmjs-unknown-linux-gnu" --host="wasm32-unknown-emscripten"|' _emconfigure.sh
 
       - name: Build GMP and MPFR for WebAssembly
         working-directory: macemu/BasiliskII/src/Unix
