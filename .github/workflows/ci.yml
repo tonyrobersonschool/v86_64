@@ -229,6 +229,8 @@ jobs:
           # Point the upstream script at this runner's Emscripten install and writable library prefix.
           sed -i 's|^source /emsdk/emsdk_env.sh$|source "${EMSDK}/emsdk_env.sh"|' _em_build_mpfr.sh
           sed -i "s|/emlibs|${EM_LIBS}|g" _em_build_mpfr.sh
+          # Avoid gmplib.org, which is timing out from GitHub-hosted runners.
+          sed -i 's|wget https://gmplib.org/download/gmp/gmp-6.2.1.tar.lz|curl --fail --location --retry 5 --retry-all-errors --connect-timeout 20 --output gmp-6.2.1.tar.lz https://ftp.gnu.org/gnu/gmp/gmp-6.2.1.tar.lz || curl --fail --location --retry 5 --retry-all-errors --connect-timeout 20 --output gmp-6.2.1.tar.lz https://mirrors.kernel.org/gnu/gmp/gmp-6.2.1.tar.lz|' _em_build_mpfr.sh
           ./_em_build_mpfr.sh
           test -s "${EM_LIBS}/include/mpfr.h"
           test -s "${EM_LIBS}/include/gmp.h"
