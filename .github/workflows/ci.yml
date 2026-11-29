@@ -216,6 +216,8 @@ jobs:
         run: |
           chmod +x _embootstrap.sh _emconfigure.sh
           ./_embootstrap.sh
+          # Autoconf must be told explicitly that Emscripten is a cross compiler.
+          sed -i '/--build=/i\\  --host="wasm32-unknown-emscripten" \\\\' _emconfigure.sh
 
       - name: Configure WebAssembly build
         working-directory: macemu/BasiliskII/src/Unix
