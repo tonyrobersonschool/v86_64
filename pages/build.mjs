@@ -33,6 +33,7 @@ const site_url = (process.env.V86_SITE_URL || site.site_url).replace(/\/?$/, "/"
 const FILES = [
     "v86.css",
     "build/v86_all.js",
+    "build/libv86.js",
     "build/v86.wasm",
     "build/v86-mem64.wasm",
     "build/v86-fallback.wasm",
@@ -45,7 +46,7 @@ const FILES = [
     "icons/icon-192.png",
     "icons/icon-512.png",
 ];
-const REQUIRED = new Set(["v86.css", "build/v86_all.js", "build/v86.wasm", "bios/seabios.bin", "bios/vgabios.bin"]);
+const REQUIRED = new Set(["v86.css", "build/v86_all.js", "build/libv86.js", "build/v86.wasm", "bios/seabios.bin", "bios/vgabios.bin"]);
 
 fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(out, { recursive: true });
