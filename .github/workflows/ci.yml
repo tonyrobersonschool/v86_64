@@ -224,14 +224,16 @@ jobs:
         run: |
           test -f _em_build_mpfr.sh
           chmod +x _em_build_mpfr.sh
-          # Upstream script assumes Emscripten is installed at /emsdk.
-          # GitHub Actions installs it under the EMSDK environment path.
+          # Use writable runner storage instead of the upstream script's /emlibs.
+          export EM_LIBS="${RUNNER_TEMP}/emlibs"
+          # Point the upstream script at this runner's Emscripten install and writable library prefix.
           sed -i 's|^source /emsdk/emsdk_env.sh$|source "${EMSDK}/emsdk_env.sh"|' _em_build_mpfr.sh
+          sed -i "s|/emlibs|${EM_LIBS}|g" _em_build_mpfr.sh
           ./_em_build_mpfr.sh
-          test -s /emlibs/include/mpfr.h
-          test -s /emlibs/include/gmp.h
-          test -s /emlibs/lib/libmpfr.a
-          test -s /emlibs/lib/libgmp.a
+          test -s "${EM_LIBS}/include/mpfr.h"
+          test -s "${EM_LIBS}/include/gmp.h"
+          test -s "${EM_LIBS}/lib/libmpfr.a"
+          test -s "${EM_LIBS}/lib/libgmp.a"
 
       - name: Configure WebAssembly build
         working-directory: macemu/BasiliskII/src/Unix
