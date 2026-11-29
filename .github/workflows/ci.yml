@@ -224,6 +224,9 @@ jobs:
         run: |
           test -f _em_build_mpfr.sh
           chmod +x _em_build_mpfr.sh
+          # Upstream script assumes Emscripten is installed at /emsdk.
+          # GitHub Actions installs it under the EMSDK environment path.
+          sed -i 's|^source /emsdk/emsdk_env.sh$|source "${EMSDK}/emsdk_env.sh"|' _em_build_mpfr.sh
           ./_em_build_mpfr.sh
           test -s /emlibs/include/mpfr.h
           test -s /emlibs/include/gmp.h
