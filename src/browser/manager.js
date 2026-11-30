@@ -1115,6 +1115,7 @@ export function init_manager(options)
 
     $("tb_import").onclick = open_import;
     $("tb_manual").onclick = () => $("manual_dialog").showModal();
+    $("tb_classic_mac").onclick = () => { window.location.href = "classic-mac-boot-test.html"; };
     $("manual_cancel").onclick = () => $("manual_dialog").close();
     $("tb_start").onclick = () => start(selected);
     $("tb_settings").onclick = () => open_settings(selected);
