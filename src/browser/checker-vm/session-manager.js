@@ -8,7 +8,9 @@
 const STORAGE_KEY = "checkers-vm.sessions.v1";
 
 function make_id() {
-    if(globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID();
+    // Closure's bundled Crypto externs may not declare randomUUID yet.
+    const crypto = /** @type {*} */ (globalThis.crypto);
+    if(crypto && typeof crypto.randomUUID === "function") return crypto.randomUUID();
     return `vm-${Date.now()}-${Math.random().toString(16).slice(2)}`;
 }
 
