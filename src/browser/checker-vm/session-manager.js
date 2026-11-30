@@ -22,7 +22,8 @@ export class VMRegistry {
     load() {
         try {
             const raw = this.storage?.getItem(STORAGE_KEY);
-            /** @type {!Array<*>} */\n            const records = /** @type {!Array<*>} */ (raw ? JSON.parse(raw) : []);
+            /** @type {!Array<*>} */
+            const records = /** @type {!Array<*>} */ (raw ? JSON.parse(raw) : []);
             for(const record of records) {
                 if(record && typeof record.id === "string") {
                     this.sessions.set(record.id, {
