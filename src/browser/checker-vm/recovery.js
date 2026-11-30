@@ -21,7 +21,7 @@ export function record_vm_event(vm_id, type, details = {}) {
     }
 }
 
-export function read_vm_events(vm_id) {
+export function read_vm_events(vm_id = "") {
     try {
         const events = JSON.parse(globalThis.localStorage.getItem(KEY) || "[]");
         return vm_id ? events.filter((event) => event.vm_id === vm_id) : events;
@@ -32,7 +32,7 @@ export function read_vm_events(vm_id) {
 
 export function clear_vm_events(vm_id) {
     try {
-        const events = read_vm_events().filter((event) => event.vm_id !== vm_id);
+        const events = read_vm_events("").filter((event) => event.vm_id !== vm_id);
         globalThis.localStorage.setItem(KEY, JSON.stringify(events));
     } catch(error) {
         console.warn("Checker’s VM: unable to clear diagnostics", error);
