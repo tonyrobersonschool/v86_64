@@ -1361,7 +1361,7 @@ export function init_manager(options)
                 create.textContent = "Creating…";
                 try
                 {
-                    const disk = await create_virtual_disk({ name: template.name + " virtual disk", sizeGiB: disk_size });
+                    const disk = await create_virtual_disk({ name: template.name + " virtual disk", size_gib: disk_size });
                     local.hda = await open_virtual_disk(disk.id);
                     const refs = read_local_media_refs();
                     refs[id] = refs[id] || {};
