@@ -737,11 +737,187 @@ AsyncFileBuffer.prototype.get_as_file = function(name)
     return file;
 };
 
+
+const PERSISTENT_DISK_CHUNK_SIZE = 1 << 20;
+const PERSISTENT_DISK_DB = "checkers-v86-persistent-disks";
+
+function open_persistent_disk_db()
+{
+    return new Promise((resolve, reject) =>
+    {
+        const request = indexedDB.open(PERSISTENT_DISK_DB, 1);
+        request.onupgradeneeded = () =>
+        {
+            const db = request.result;
+            if(!db.objectStoreNames.contains("blocks"))
+            {
+                db.createObjectStore("blocks", { keyPath: "key" });
+            }
+        };
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+    });
+}
+
+/**
+ * Sparse, IndexedDB-backed virtual disk. Unwritten regions read as zeroes.
+ * @param {{id: string, size: number}} disk
+ */
+export function PersistentDiskBuffer(disk)
+{
+    this.disk_id = disk.id;
+    this.byteLength = disk.size;
+    this.chunk_size = PERSISTENT_DISK_CHUNK_SIZE;
+    this.cache = new Map();
+    this.onload = undefined;
+    this.onprogress = undefined;
+    this.db_promise = open_persistent_disk_db();
+}
+
+PersistentDiskBuffer.prototype.load = function()
+{
+    this.onload && this.onload(Object.create(null));
+};
+
+PersistentDiskBuffer.prototype.load_chunk = async function(index)
+{
+    if(this.cache.has(index)) return this.cache.get(index);
+    const db = await this.db_promise;
+    const key = this.disk_id + ":" + index;
+    const record = await new Promise((resolve, reject) =>
+    {
+        const request = db.transaction("blocks", "readonly").objectStore("blocks").get(key);
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+    });
+    const data = record ? new Uint8Array(record.data) : new Uint8Array(this.chunk_size);
+    this.cache.set(index, data);
+    return data;
+};
+
+PersistentDiskBuffer.prototype.get = function(offset, len, fn)
+{
+    dbg_assert(offset + len <= this.byteLength);
+    const first = Math.floor(offset / this.chunk_size);
+    const last = Math.floor((offset + len - 1) / this.chunk_size);
+    Promise.all(Array.from({ length: last - first + 1 }, (_, i) => this.load_chunk(first + i)))
+        .then(chunks =>
+        {
+            const result = new Uint8Array(len);
+            let copied = 0;
+            let position = offset;
+            for(let i = 0; i < chunks.length; i++)
+            {
+                const chunk_offset = position % this.chunk_size;
+                const count = Math.min(len - copied, this.chunk_size - chunk_offset);
+                result.set(chunks[i].subarray(chunk_offset, chunk_offset + count), copied);
+                copied += count;
+                position += count;
+            }
+            fn(result);
+        })
+        .catch(error =>
+        {
+            console.error("Persistent virtual disk read failed", error);
+            fn(new Uint8Array(len));
+        });
+};
+
+PersistentDiskBuffer.prototype.get_and_cache = PersistentDiskBuffer.prototype.get;
+
+PersistentDiskBuffer.prototype.get_from_cache = function(offset, len)
+{
+    const first = Math.floor(offset / this.chunk_size);
+    const last = Math.floor((offset + len - 1) / this.chunk_size);
+    const chunks = [];
+    for(let i = first; i <= last; i++)
+    {
+        const chunk = this.cache.get(i);
+        if(!chunk) return undefined;
+        chunks.push(chunk);
+    }
+    const result = new Uint8Array(len);
+    let copied = 0;
+    let position = offset;
+    for(const chunk of chunks)
+    {
+        const chunk_offset = position % this.chunk_size;
+        const count = Math.min(len - copied, this.chunk_size - chunk_offset);
+        result.set(chunk.subarray(chunk_offset, chunk_offset + count), copied);
+        copied += count;
+        position += count;
+    }
+    return result;
+};
+
+PersistentDiskBuffer.prototype.set = function(offset, data, fn)
+{
+    dbg_assert(offset + data.byteLength <= this.byteLength);
+    const first = Math.floor(offset / this.chunk_size);
+    const last = Math.floor((offset + data.byteLength - 1) / this.chunk_size);
+    Promise.all(Array.from({ length: last - first + 1 }, (_, i) => this.load_chunk(first + i)))
+        .then(async chunks =>
+        {
+            let copied = 0;
+            let position = offset;
+            for(const chunk of chunks)
+            {
+                const chunk_offset = position % this.chunk_size;
+                const count = Math.min(data.byteLength - copied, this.chunk_size - chunk_offset);
+                chunk.set(data.subarray(copied, copied + count), chunk_offset);
+                copied += count;
+                position += count;
+            }
+            const db = await this.db_promise;
+            await new Promise((resolve, reject) =>
+            {
+                const tx = db.transaction("blocks", "readwrite");
+                const store = tx.objectStore("blocks");
+                for(let i = 0; i < chunks.length; i++)
+                {
+                    const index = first + i;
+                    store.put({ key: this.disk_id + ":" + index, data: chunks[i].buffer.slice(0) });
+                }
+                tx.oncomplete = resolve;
+                tx.onerror = () => reject(tx.error);
+                tx.onabort = () => reject(tx.error);
+            });
+            fn();
+        })
+        .catch(error =>
+        {
+            console.error("Persistent virtual disk write failed", error);
+            fn();
+        });
+};
+
+PersistentDiskBuffer.prototype.get_buffer = function(fn)
+{
+    // Avoid allocating the entire virtual disk; this storage is intentionally sparse.
+    fn(undefined);
+};
+
+PersistentDiskBuffer.prototype.get_state = function()
+{
+    return [this.disk_id, this.byteLength, Array.from(this.cache, ([index, data]) => [index, data.slice()])];
+};
+
+PersistentDiskBuffer.prototype.set_state = function(state)
+{
+    this.disk_id = state[0];
+    this.byteLength = state[1];
+    this.cache = new Map(state[2] || []);
+};
+
 export function buffer_from_object(obj, zstd_decompress_worker)
 {
     // TODO: accept Uint8Array, ArrayBuffer, File, url rather than { url }
 
-    if(obj.buffer instanceof ArrayBuffer)
+    if(obj.persistent_disk && typeof indexedDB !== "undefined")
+    {
+        return new PersistentDiskBuffer(obj.persistent_disk);
+    }
+    else if(obj.buffer instanceof ArrayBuffer)
     {
         return new SyncBuffer(obj.buffer);
     }
