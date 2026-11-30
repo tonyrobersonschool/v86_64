@@ -36,7 +36,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
 <body>
 <main>
   <h1>Classic Mac OS boot test</h1>
-  <p>This is a separate test page for the Macintosh LC II ROM and System 7.5.3 image. It does not change Checker’s main VM.</p>
+  <p>Run Classic Mac OS inside Checker’s. Select your Macintosh LC II ROM and System 7.5.3 disk image to start the virtual Macintosh.</p>
 
   <div class="panel">
     <label for="rom">1. Select the Macintosh LC II ROM</label>
@@ -54,6 +54,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
   <p id="isolation">Checking browser support…</p>
 
   <div class="actions">
+    <button id="back-manager" class="secondary" type="button">Back to Checker’s VM Manager</button>
     <button id="boot" type="button" disabled>Start Macintosh</button>
     <button id="stop" class="secondary" type="button" disabled>Stop test</button>
     <button id="fullscreen" class="secondary" type="button">Enter full screen</button>
@@ -83,6 +84,7 @@ const placeholder = document.getElementById("screen-placeholder");
 const isolation = document.getElementById("isolation");
 const fullscreenButton = document.getElementById("fullscreen");
 const screenWrap = document.getElementById("screen-wrap");
+document.getElementById("back-manager").addEventListener("click", () => { window.location.href = "index.html"; });
 
 let worker = null;
 let videoBuffer = null;
