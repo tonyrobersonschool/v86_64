@@ -16,33 +16,33 @@ const FORWARDABLE = new Set([
     "Home", "End", "PageUp", "PageDown", "Insert", "Delete",
 ]);
 
-export function shouldForwardKey(event, vmHasFocus) {
-    if (!vmHasFocus || event.defaultPrevented) return false;
-    if (event.isComposing) return false;
+export function should_forward_key(event, vm_has_focus) {
+    if(!vm_has_focus || event.defaultPrevented) return false;
+    if(event.isComposing) return false;
     return FORWARDABLE.has(event.key);
 }
 
-export function installKeyboardBridge({
+export function install_keyboard_bridge({
     target,
-    vmHasFocus = () => false,
-    sendKeyDown,
-    sendKeyUp,
+    vm_has_focus = () => false,
+    send_key_down,
+    send_key_up,
 }) {
-    if (!target?.addEventListener || typeof sendKeyDown !== "function" ||
-        typeof sendKeyUp !== "function") {
+    if(!target?.addEventListener || typeof send_key_down !== "function" ||
+        typeof send_key_up !== "function") {
         throw new TypeError("A target and key down/up callbacks are required.");
     }
 
     const down = (event) => {
-        if (!shouldForwardKey(event, vmHasFocus())) return;
+        if(!should_forward_key(event, vm_has_focus())) return;
         // F5 is commonly browser refresh. Prevent default only while VM focused.
         event.preventDefault();
-        sendKeyDown(event);
+        send_key_down(event);
     };
     const up = (event) => {
-        if (!shouldForwardKey(event, vmHasFocus())) return;
+        if(!should_forward_key(event, vm_has_focus())) return;
         event.preventDefault();
-        sendKeyUp(event);
+        send_key_up(event);
     };
 
     target.addEventListener("keydown", down, true);
