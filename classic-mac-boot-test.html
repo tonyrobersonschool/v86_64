@@ -23,6 +23,10 @@ button:disabled{opacity:.45;cursor:not-allowed}
 #screen-wrap{margin-top:18px;background:#080b09;border:1px solid #49644f;border-radius:12px;padding:12px;min-height:160px;display:grid;place-items:center}
 #screen{display:block;max-width:100%;height:auto;image-rendering:pixelated;background:#000;outline:none}
 #screen[hidden]{display:none}
+#fullscreen{display:none}
+#screen-wrap:fullscreen{position:fixed;inset:0;z-index:99999;margin:0;padding:20px;border:0;border-radius:0;background:#050705;min-height:100vh;width:100vw;height:100vh;display:flex;align-items:center;justify-content:center}
+#screen-wrap:fullscreen #screen{max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;image-rendering:pixelated}
+#screen-wrap:fullscreen #screen-placeholder{font-size:18px}
 #log{max-height:220px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;color:#b8c8bc;font:12px ui-monospace,monospace}
 .notice{font-size:13px;color:#9fb2a4}
 .good{color:#8fe0a8}
@@ -52,6 +56,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
   <div class="actions">
     <button id="boot" type="button" disabled>Start Macintosh</button>
     <button id="stop" class="secondary" type="button" disabled>Stop test</button>
+    <button id="fullscreen" class="secondary" type="button">Enter full screen</button>
   </div>
 
   <div id="status" role="status" aria-live="polite">Choose both files to begin.</div>
@@ -76,6 +81,8 @@ const logBox = document.getElementById("log");
 const canvas = document.getElementById("screen");
 const placeholder = document.getElementById("screen-placeholder");
 const isolation = document.getElementById("isolation");
+const fullscreenButton = document.getElementById("fullscreen");
+const screenWrap = document.getElementById("screen-wrap");
 
 let worker = null;
 let videoBuffer = null;
@@ -84,6 +91,25 @@ let inputView = null;
 let context = null;
 let imageData = null;
 let hasFrame = false;
+
+fullscreenButton.style.display = document.fullscreenEnabled ? "inline-block" : "none";
+fullscreenButton.addEventListener("click", async () => {
+  try {
+    if (document.fullscreenElement === screenWrap) {
+      await document.exitFullscreen();
+    } else {
+      await screenWrap.requestFullscreen();
+      canvas.focus();
+    }
+  } catch (error) {
+    setStatus("Full screen could not be opened: " + (error.message || error));
+  }
+});
+document.addEventListener("fullscreenchange", () => {
+  fullscreenButton.textContent = document.fullscreenElement === screenWrap
+    ? "Exit full screen" : "Enter full screen";
+  if (document.fullscreenElement === screenWrap) canvas.focus();
+});
 
 isolation.textContent = window.crossOriginIsolated && typeof SharedArrayBuffer !== "undefined"
   ? "Browser isolation: ready for SharedArrayBuffer."
