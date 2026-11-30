@@ -25,7 +25,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
 #screen[hidden]{display:none}
 #fullscreen{display:none}
 #screen-wrap:fullscreen{position:fixed;inset:0;z-index:99999;margin:0;padding:20px;border:0;border-radius:0;background:#050705;min-height:100vh;width:100vw;height:100vh;display:flex;align-items:center;justify-content:center}
-#screen-wrap:fullscreen #screen{max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;image-rendering:pixelated}
+#screen-wrap:fullscreen #screen{max-width:none;max-height:none;width:auto;height:auto;object-fit:fill;image-rendering:pixelated}
 #screen-wrap:fullscreen #screen-placeholder{font-size:18px}
 #log{max-height:220px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;color:#b8c8bc;font:12px ui-monospace,monospace}
 .notice{font-size:13px;color:#9fb2a4}
@@ -105,10 +105,10 @@ fullscreenButton.addEventListener("click", async () => {
     setStatus("Full screen could not be opened: " + (error.message || error));
   }
 });
-document.addEventListener("fullscreenchange", () => {
+function scaleFullscreenCanvas() {\n  if (document.fullscreenElement !== screenWrap || !canvas.width || !canvas.height) return;\n  const scale = Math.min(window.innerWidth / canvas.width, window.innerHeight / canvas.height);\n  canvas.style.width = Math.floor(canvas.width * scale) + "px";\n  canvas.style.height = Math.floor(canvas.height * scale) + "px";\n}\nwindow.addEventListener("resize", scaleFullscreenCanvas);\n\ndocument.addEventListener("fullscreenchange", () => {
   fullscreenButton.textContent = document.fullscreenElement === screenWrap
     ? "Exit full screen" : "Enter full screen";
-  if (document.fullscreenElement === screenWrap) canvas.focus();
+  if (document.fullscreenElement === screenWrap) { scaleFullscreenCanvas(); canvas.focus(); }\n  else { canvas.style.width = ""; canvas.style.height = ""; }
 });
 
 isolation.textContent = window.crossOriginIsolated && typeof SharedArrayBuffer !== "undefined"
