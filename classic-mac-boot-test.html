@@ -36,12 +36,12 @@ button:disabled{opacity:.45;cursor:not-allowed}
 <body>
 <main>
   <h1>Classic Mac OS boot test</h1>
-  <p>Run Classic Mac OS inside Checker’s. Select your Macintosh LC II ROM and System 7.5.3 disk image to start the virtual Macintosh.</p>
+  <p>Run a classic 68k Macintosh. Select a compatible Macintosh ROM and a Mac OS disk image. The emulator checks the ROM before starting.</p>
 
   <div class="panel">
-    <label for="rom">1. Select the Macintosh LC II ROM</label>
-    <input id="rom" type="file" accept=".rom,.ROM,application/octet-stream">
-    <small id="rom-info">Expected: 512 KB — 35C28F5F - Mac LCII.ROM</small>
+    <label for="rom">1. Select a Macintosh ROM</label>
+    <input id="rom" type="file" accept=".rom,.ROM,.bin,.BIN,application/octet-stream">
+    <small id="rom-info">Supported Basilisk II ROMs: 512 KB or 1 MB 68k Macintosh ROM images (not PowerPC ROMs).</small>
   </div>
 
   <div class="panel">
@@ -50,7 +50,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
     <small id="disk-info">Expected: your System753.iso image (about 267 MB)</small>
   </div>
 
-  <p class="notice">Privacy: both files are read locally by your browser and passed directly to the emulator worker. They are not uploaded to Netlify. Disk changes exist only in memory and are discarded when the test is closed or refreshed.</p>
+  <p class="notice">Privacy: both files are read locally by your browser and passed directly to the emulator worker. They are not uploaded to Netlify. Disk changes exist only in memory and are discarded when the test is closed or refreshed. Basilisk II supports classic 68k Macs only; PowerPC and newer Mac ROMs are not compatible.</p>
   <p id="isolation">Checking browser support…</p>
 
   <div class="actions">
@@ -62,7 +62,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
 
   <div id="status" role="status" aria-live="polite">Choose both files to begin.</div>
   <div id="screen-wrap">
-    <canvas id="screen" width="512" height="384" tabindex="0" aria-label="Emulated Macintosh LC II screen" hidden></canvas>
+    <canvas id="screen" width="512" height="384" tabindex="0" aria-label="Emulated Macintosh screen" hidden></canvas>
     <span id="screen-placeholder" class="notice">The Macintosh display will appear here.</span>
   </div>
 
@@ -122,16 +122,42 @@ function formatSize(n) {
   if (!n) return "";
   return n >= 1024 * 1024 ? (n / 1024 / 1024).toFixed(1) + " MB" : Math.round(n / 1024) + " KB";
 }
-function updateFiles() {
+let romIsSupported = false;
+let romValidationToken = 0;
+async function inspectMacRom(file) {
+  if (!file || ![524288, 1048576].includes(file.size)) {
+    return { ok: false, message: "Unsupported ROM size. Basilisk II needs a 512 KB or 1 MB compatible 68k Mac ROM." };
+  }
+  const header = new Uint8Array(await file.slice(8, 10).arrayBuffer());
+  if (header.length !== 2) return { ok: false, message: "The ROM file is incomplete." };
+  const version = (header[0] << 8) | header[1];
+  if (version === 0x067c) return { ok: true, message: "Recognized 32-bit-clean Macintosh ROM (" + formatSize(file.size) + ")." };
+  if (version === 0x0276 && file.size === 524288) return { ok: true, message: "Recognized classic Macintosh ROM (512 KB)." };
+  return { ok: false, message: "This file does not have a supported Basilisk II Macintosh ROM signature. Choose a compatible 68k Mac ROM, not a PC BIOS or PowerPC ROM." };
+}
+async function updateFiles() {
+  const token = ++romValidationToken;
   const rom = romInput.files[0];
   const disk = diskInput.files[0];
-  document.getElementById("rom-info").textContent = rom
-    ? rom.name + " — " + formatSize(rom.size) + (rom.size === 524288 ? " (expected size)" : " (unexpected size)")
-    : "Expected: 512 KB — 35C28F5F - Mac LCII.ROM";
+  romIsSupported = false;
+  if (rom) {
+    document.getElementById("rom-info").textContent = "Checking " + rom.name + "…";
+    try {
+      const result = await inspectMacRom(rom);
+      if (token !== romValidationToken) return;
+      romIsSupported = result.ok;
+      document.getElementById("rom-info").textContent = rom.name + " — " + result.message;
+    } catch (error) {
+      if (token !== romValidationToken) return;
+      document.getElementById("rom-info").textContent = "Could not inspect this ROM: " + (error.message || error);
+    }
+  } else {
+    document.getElementById("rom-info").textContent = "Supported: 512 KB or 1 MB compatible 68k Macintosh ROMs.";
+  }
   document.getElementById("disk-info").textContent = disk
     ? disk.name + " — " + formatSize(disk.size)
-    : "Expected: your System753.iso image (about 267 MB)";
-  bootButton.disabled = !(rom && disk) || !window.crossOriginIsolated;
+    : "Select a Mac OS disk image (.iso, .dsk, or .img).";
+  bootButton.disabled = !(rom && romIsSupported && disk && disk.size >= 1024 * 1024) || !window.crossOriginIsolated;
 }
 romInput.addEventListener("change", updateFiles);
 diskInput.addEventListener("change", updateFiles);
