@@ -133,6 +133,7 @@ export function init_manager(options)
     let image_base = "images/";
     let selected = null;
     let filter = "";
+    let active_category = "other";
     const probe_cache = new Map();
     // id -> { type -> File }, local images replacing the served ones (this session only)
     const local_files = new Map();
@@ -277,7 +278,21 @@ export function init_manager(options)
 
     function render_list()
     {
+        list.hidden = active_category === "mac";
+        $("mgr_search").closest(".search").hidden = active_category === "mac";
+        for(const button of document.querySelectorAll("#vm_categories [data-category]"))
+        {
+            const active = button.dataset["category"] === active_category;
+            button.classList.toggle("active", active);
+            button.setAttribute("aria-selected", String(active));
+        }
         list.textContent = "";
+        if(active_category === "mac")
+        {
+            $("mgr_count").textContent = "[Classic Mac]";
+            update_toolbar();
+            return;
+        }
         const visible = visible_machines();
         for(const machine of visible)
         {
@@ -332,7 +347,14 @@ export function init_manager(options)
 
     function update_toolbar()
     {
-        const has = !!selected;
+        const mac_mode = active_category === "mac";
+        const has = !!selected && !mac_mode;
+        $("tb_import").hidden = mac_mode;
+        $("tb_manual").hidden = mac_mode;
+        $("tb_settings").hidden = mac_mode;
+        $("tb_start").hidden = mac_mode;
+        $("tb_export").hidden = mac_mode;
+        $("tb_remove").hidden = mac_mode;
         $("tb_start").disabled = !has;
         $("tb_settings").disabled = !has;
         $("tb_export").disabled = !has;
@@ -367,6 +389,15 @@ export function init_manager(options)
     function render_details()
     {
         details.textContent = "";
+        if(active_category === "mac")
+        {
+            const frame = el("iframe", "mac-vm-frame");
+            frame.title = "Classic Macintosh virtual machine";
+            frame.src = "classic-mac-boot-test.html?embedded=1";
+            frame.allow = "fullscreen; autoplay";
+            details.appendChild(frame);
+            return;
+        }
         if(!selected)
         {
             const empty = el("div", "details-empty");
@@ -1170,6 +1201,29 @@ export function init_manager(options)
         {
             open_settings(selected);
             e.preventDefault();
+        }
+    });
+
+    // ---- OS category navigation ----
+    for(const button of document.querySelectorAll("#vm_categories [data-category]"))
+    {
+        button.onclick = () =>
+        {
+            active_category = button.dataset["category"];
+            render_list();
+            render_details();
+            if(active_category === "other") update_toolbar();
+        };
+    }
+    window.addEventListener("message", event =>
+    {
+        if(event.source !== details.querySelector("iframe")?.contentWindow) return;
+        if(event.data === "classic-mac-close")
+        {
+            active_category = "other";
+            render_list();
+            render_details();
+            update_toolbar();
         }
     });
 
