@@ -5,7 +5,7 @@
 // inserted into the page as text.
 
 import { download } from "../lib.js";
-import { CHECKER_VM_TEMPLATES, MediaLibrary, createVirtualDisk, openVirtualDisk } from "./checker-vm/index.js";
+import { CHECKER_VM_TEMPLATES, MediaLibrary, create_virtual_disk, open_virtual_disk } from "./checker-vm/index.js";
 import {
     PROFILE_SCHEMA, load_catalogue, load_imported, save_imported, load_overrides, save_overrides,
     parse_profile_text, validate_profile, normalize_profile, profile_media, probe_url, media_label,
@@ -142,13 +142,13 @@ export function init_manager(options)
 
     function read_local_media_refs()
     {
-        try { return JSON.parse(localStorage.getItem(LOCAL_MEDIA_KEY) || "{}"); }
+        try { return JSON.parse(globalThis.localStorage.getItem(LOCAL_MEDIA_KEY) || "{}"); }
         catch(e) { return {}; }
     }
 
     function write_local_media_refs(refs)
     {
-        localStorage.setItem(LOCAL_MEDIA_KEY, JSON.stringify(refs));
+        globalThis.localStorage.setItem(LOCAL_MEDIA_KEY, JSON.stringify(refs));
     }
 
     async function restore_local_files(machine)
@@ -169,7 +169,7 @@ export function init_manager(options)
         }
         if(refs.hda && refs.hda.diskId)
         {
-            local.hda = await openVirtualDisk(refs.hda.diskId);
+            local.hda = await open_virtual_disk(refs.hda.diskId);
         }
         local_files.set(machine.id, local);
         return local;
@@ -1361,8 +1361,8 @@ export function init_manager(options)
                 create.textContent = "Creating…";
                 try
                 {
-                    const disk = await createVirtualDisk({ name: template.name + " virtual disk", sizeGiB: disk_size });
-                    local.hda = await openVirtualDisk(disk.id);
+                    const disk = await create_virtual_disk({ name: template.name + " virtual disk", sizeGiB: disk_size });
+                    local.hda = await open_virtual_disk(disk.id);
                     const refs = read_local_media_refs();
                     refs[id] = refs[id] || {};
                     if(iso) refs[id].cdrom = { mediaId: (await media_library.put(iso, "installer-iso")).id };
