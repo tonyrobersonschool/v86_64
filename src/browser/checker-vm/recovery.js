@@ -25,7 +25,7 @@ export function read_vm_events(vm_id) {
     try {
         const events = JSON.parse(globalThis.localStorage.getItem(KEY) || "[]");
         return vm_id ? events.filter((event) => event.vm_id === vm_id) : events;
-    } catch {
+    } catch{
         return [];
     }
 }
