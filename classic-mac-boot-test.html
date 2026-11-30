@@ -47,7 +47,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
   <div class="panel">
     <label for="disk">2. Select the System 7.5.3 disk image</label>
     <input id="disk" type="file" accept=".iso,.dsk,.img,application/octet-stream">
-    <small id="disk-info">Expected: your System753.iso image (about 267 MB)</small>
+    <small id="disk-info">Select a Mac OS disk image (.iso, .dsk, or .img).</small>
   </div>
 
   <p class="notice">Privacy: both files are read locally by your browser and passed directly to the emulator worker. They are not uploaded to Netlify. Disk changes exist only in memory and are discarded when the test is closed or refreshed. Basilisk II supports classic 68k Macs only; PowerPC and newer Mac ROMs are not compatible.</p>
@@ -180,7 +180,7 @@ function stopEmulator() {
   imageData = null;
   hasFrame = false;
   stopButton.disabled = true;
-  bootButton.disabled = !(romInput.files[0] && diskInput.files[0] && window.crossOriginIsolated);
+  bootButton.disabled = !(romInput.files[0] && romIsSupported && diskInput.files[0] && diskInput.files[0].size >= 1024 * 1024 && window.crossOriginIsolated);
   setStatus("Test stopped. No changes were made to the main VM.");
 }
 stopButton.addEventListener("click", stopEmulator);
@@ -276,7 +276,7 @@ function drawFrame() {
   context.putImageData(imageData, 0, 0);
   if (!hasFrame) {
     hasFrame = true;
-    setStatus("Macintosh video output detected. The LC II is attempting to boot System 7.5.3…");
+    setStatus("Macintosh video output detected. The Macintosh is attempting to boot the selected Mac OS image…");
     log("First Macintosh video frame received.");
   }
 }
