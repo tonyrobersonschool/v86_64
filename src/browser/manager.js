@@ -878,13 +878,31 @@ export function init_manager(options)
     /**
      * @param {string=} type media type, guessed from the file name if not given
      */
-    function attach_local_image(machine, file, type)
+    async function attach_local_image(machine, file, type)
     {
         type = type || guess_media_type(machine, file);
         const local = local_files.get(machine.id) || {};
         local[type] = file;
         local_files.set(machine.id, local);
-        toast(`${file.name} attached to ${machine.raw["name"]} as ${media_label(type)} (this session only)`, "ok");
+        if(type === "cdrom" || type === "fda" || type === "fdb")
+        {
+            try
+            {
+                const refs = read_local_media_refs();
+                refs[machine.id] = refs[machine.id] || {};
+                refs[machine.id][type] = { mediaId: (await media_library.put(file, "installer-media")).id };
+                write_local_media_refs(refs);
+                toast(file.name + " saved for " + machine.raw["name"] + " as " + media_label(type), "ok");
+            }
+            catch(error)
+            {
+                toast("Could not save " + file.name + ": " + error.message, "error");
+            }
+        }
+        else
+        {
+            toast(file.name + " attached as " + media_label(type) + " for this session. Imported hard-disk images are not yet write-through persistent.", "info");
+        }
         render_list();
         render_details();
     }
