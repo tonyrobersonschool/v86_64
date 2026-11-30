@@ -130,6 +130,6 @@ export const CHECKER_VM_TEMPLATES = [
     },
 ];
 
-export function getTemplate(id) {
+export function get_template(id) {
     return CHECKER_VM_TEMPLATES.find((template) => template.id === id) || null;
 }
