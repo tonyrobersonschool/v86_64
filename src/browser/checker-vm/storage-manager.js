@@ -123,7 +123,7 @@ export class MediaLibrary {
 export class PersistentDiskBuffer {
     constructor(id) {
         this.id = id;
-        this.byte_length = 0;
+        this.byteLength = 0;
         this.onload = undefined;
         this.onprogress = undefined;
         this.cache = new Map();
@@ -137,7 +137,7 @@ export class PersistentDiskBuffer {
         const metadata = await request_to_promise(tx.objectStore(DISK_STORE).get(this.id));
         if(!metadata) throw new Error("Virtual disk not found: " + this.id);
         this.metadata = metadata;
-        this.byte_length = metadata.byte_length;
+        this.byteLength = metadata.byteLength;
         this.onload?.({ buffer: undefined });
     }
 
@@ -153,7 +153,7 @@ export class PersistentDiskBuffer {
 
     get(start, len, callback) {
         if(!Number.isSafeInteger(start) || !Number.isSafeInteger(len) ||
-            start < 0 || len <= 0 || start + len > this.byte_length ||
+            start < 0 || len <= 0 || start + len > this.byteLength ||
             start % MIN_BLOCK_SIZE || len % MIN_BLOCK_SIZE) {
             throw new RangeError("Invalid virtual disk read range.");
         }
@@ -175,20 +175,20 @@ export class PersistentDiskBuffer {
 
     set(start, data, callback) {
         if(!(data instanceof Uint8Array) || !Number.isSafeInteger(start) ||
-            start < 0 || !data.byte_length || start + data.byte_length > this.byte_length ||
-            start % MIN_BLOCK_SIZE || data.byte_length % MIN_BLOCK_SIZE) {
+            start < 0 || !data.byteLength || start + data.byteLength > this.byteLength ||
+            start % MIN_BLOCK_SIZE || data.byteLength % MIN_BLOCK_SIZE) {
             throw new RangeError("Invalid virtual disk write range.");
         }
         const copy = data.slice();
         this.write_queue = this.write_queue.catch(() => {}).then(async () => {
             const db = await open_database();
             let consumed = 0;
-            while(consumed < copy.byte_length) {
+            while(consumed < copy.byteLength) {
                 const absolute = start + consumed;
                 const index = Math.floor(absolute / CHUNK_SIZE);
                 const within = absolute % CHUNK_SIZE;
                 const chunk = (await this.readChunk(index)).slice();
-                const count = Math.min(copy.byte_length - consumed, CHUNK_SIZE - within);
+                const count = Math.min(copy.byteLength - consumed, CHUNK_SIZE - within);
                 chunk.set(copy.subarray(consumed, consumed + count), within);
                 const tx = db.transaction(CHUNK_STORE, "readwrite");
                 tx.objectStore(CHUNK_STORE).put({
@@ -211,7 +211,7 @@ export class PersistentDiskBuffer {
     }
 
     get_from_cache(start, len) {
-        if(start < 0 || len <= 0 || start + len > this.byte_length) return undefined;
+        if(start < 0 || len <= 0 || start + len > this.byteLength) return undefined;
         const first = Math.floor(start / CHUNK_SIZE);
         const last = Math.floor((start + len - 1) / CHUNK_SIZE);
         if(first !== last || !this.cache.has(first)) return undefined;
@@ -226,11 +226,11 @@ export class PersistentDiskBuffer {
     get_state() {
         // Guest disk sectors are persisted separately; emulator snapshots need
         // only retain the disk identity and geometry.
-        return [this.id, this.byte_length];
+        return [this.id, this.byteLength];
     }
 
     set_state(state) {
-        if(!state || state[0] !== this.id || state[1] !== this.byte_length) {
+        if(!state || state[0] !== this.id || state[1] !== this.byteLength) {
             throw new Error("Snapshot virtual disk identity or size does not match.");
         }
     }
