@@ -5,6 +5,7 @@
 // inserted into the page as text.
 
 import { download } from "../lib.js";
+import { CHECKER_VM_TEMPLATES } from "./checker-vm/index.js";
 import {
     PROFILE_SCHEMA, load_catalogue, load_imported, save_imported, load_overrides, save_overrides,
     parse_profile_text, validate_profile, normalize_profile, profile_media, probe_url, media_label,
@@ -1111,9 +1112,82 @@ export function init_manager(options)
         refresh(true);
     };
 
+    // ---- Checker’s VM template catalogue ----
+
+    let template_dialog = null;
+
+    function open_templates()
+    {
+        if(!template_dialog)
+        {
+            template_dialog = el("dialog", "win");
+            template_dialog.setAttribute("aria-label", "Checker’s VM templates");
+
+            const title = el("div", "win-title", "Checker’s VM · Choose an operating system");
+            const body = el("div", "win-body");
+            const intro = el("p", "", "Choose a starting hardware profile. These are suggested settings only; compatibility has not yet been certified. You will attach your own installation media in the next setup step.");
+            const picker_label = el("label", "field");
+            picker_label.appendChild(el("span", "", "Operating system"));
+            const picker = el("select");
+            picker.id = "checker_vm_template_picker";
+            for(const template of CHECKER_VM_TEMPLATES)
+            {
+                const option = el("option", "", template.name);
+                option.value = template.id;
+                picker.appendChild(option);
+            }
+            picker_label.appendChild(picker);
+
+            const preview = el("section", "detail-box");
+            preview.id = "checker_vm_template_preview";
+
+            function render_template_preview()
+            {
+                const template = CHECKER_VM_TEMPLATES.find(item => item.id === picker.value) || CHECKER_VM_TEMPLATES[0];
+                preview.textContent = "";
+                const heading = el("h3", "detail-head", template.name);
+                preview.appendChild(heading);
+                const rows = el("dl", "detail-rows");
+                const values = [
+                    ["Architecture", template.architectures.join(" / ")],
+                    ["Suggested RAM", template.suggestedMemoryMiB + " MiB"],
+                    ["Suggested disk", template.suggestedDiskGiB + " GiB"],
+                    ["Media", template.media.join(" or ")],
+                    ["Template status", template.status],
+                ];
+                if(template.storageProfile) values.push(["Storage profile", template.storageProfile]);
+                if(template.notes) values.push(["Notes", template.notes]);
+                for(const [key, value] of values)
+                {
+                    rows.appendChild(el("dt", "", key));
+                    rows.appendChild(el("dd", "", value));
+                }
+                preview.appendChild(rows);
+            }
+            picker.onchange = render_template_preview;
+            render_template_preview();
+
+            const warning = el("p", "hint", "No VM is created by this catalogue preview yet. The next integration step will connect a selected template to ISO/floppy attachment and machine creation.");
+            body.append(intro, picker_label, preview, warning);
+
+            const buttons = el("div", "win-buttons");
+            const close = el("button", "ghost", "Close");
+            close.onclick = () => template_dialog.close();
+            buttons.appendChild(close);
+            template_dialog.append(title, body, buttons);
+            document.body.appendChild(template_dialog);
+        }
+        template_dialog.showModal();
+    }
+
     // ---- toolbar and keyboard ----
 
     $("tb_import").onclick = open_import;
+    const template_button = el("button", "tb", "Templates");
+    template_button.type = "button";
+    template_button.title = "Browse Checker’s VM operating-system templates";
+    $("tb_manual").parentNode.insertBefore(template_button, $("tb_manual"));
+    template_button.onclick = open_templates;
     $("tb_manual").onclick = () => $("manual_dialog").showModal();
     $("manual_cancel").onclick = () => $("manual_dialog").close();
     $("tb_start").onclick = () => start(selected);
