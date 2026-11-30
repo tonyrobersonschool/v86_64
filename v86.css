@@ -1474,5 +1474,7 @@ dialog::backdrop {
 }
 .mgr-details:has(.mac-vm-frame) {
     padding: 0;
-    overflow: hidden;
+    overflow-x: hidden;
+    overflow-y: auto;
+    min-height: 0;
 }
