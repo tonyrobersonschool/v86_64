@@ -217,7 +217,7 @@ async function startEmulator(data) {
     "modelid 5",
     "fpu false",
     "ramsize " + (isClassicRom ? 4194304 : 8388608),
-    "screen win/512/384",
+    "screen win/512/" + (isClassicRom ? "342" : "384"),
     "frameskip 0",
     "nocdrom true",
     "nosound true",
