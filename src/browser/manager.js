@@ -544,7 +544,7 @@ export function init_manager(options)
 
     // ---- actions ----
 
-    async function start(machine)
+    function start(machine)
     {
         if(!machine) return;
         const state = machine_state(machine);
@@ -563,69 +563,6 @@ export function init_manager(options)
 
         const profile = normalize_profile(machine.raw, image_base);
         const local = local_files.get(machine.id) || {};
-
-        // Automatically offer a persistent, sparse virtual hard drive to CD-booted PCs.
-        if(!profile.hda && !local.hda && (profile.cdrom || local.cdrom))
-        {
-            if(typeof indexedDB === "undefined")
-            {
-                toast("This browser does not support persistent virtual hard drives (IndexedDB).", "error");
-                return;
-            }
-
-            const storage_key = "checkers-v86-hda:" + machine.id;
-            let disk;
-            try
-            {
-                disk = JSON.parse(localStorage.getItem(storage_key) || "null");
-            }
-            catch(e)
-            {
-                disk = null;
-            }
-
-            if(!disk || typeof disk.id !== "string" || !Number.isSafeInteger(disk.size) || disk.size < 64 * 1024 * 1024)
-            {
-                const answer = window.prompt(
-                    "This PC has an installation CD but no hard drive. Choose the virtual hard-drive size in GB (for example, 2 or 4). The drive will be saved in this browser.",
-                    "2"
-                );
-                if(answer === null) return;
-                const gigabytes = Number(answer);
-                if(!Number.isFinite(gigabytes) || gigabytes < 0.25 || gigabytes > 32)
-                {
-                    toast("Enter a disk size from 0.25 GB to 32 GB.", "error");
-                    return;
-                }
-
-                disk = {
-                    id: "vm-" + String(machine.id).replace(/[^a-z0-9_-]/gi, "_"),
-                    size: Math.round(gigabytes * 1024 * 1024 * 1024),
-                };
-                try
-                {
-                    localStorage.setItem(storage_key, JSON.stringify(disk));
-                }
-                catch(e)
-                {
-                    toast("Could not save the virtual hard-drive settings in this browser.", "error");
-                    return;
-                }
-
-                if(navigator.storage && navigator.storage.persist)
-                {
-                    try
-                    {
-                        const persistent = await navigator.storage.persist();
-                        if(!persistent) toast("Browser storage may be cleared by the browser if site data is removed.", "info");
-                    }
-                    catch(e) {}
-                }
-            }
-
-            profile.hda = { persistent_disk: disk };
-            toast("Created a " + (disk.size / (1024 * 1024 * 1024)).toFixed(2) + " GB persistent virtual hard drive.", "ok");
-        }
         for(const type of Object.keys(local))
         {
             const image = { buffer: local[type] };
@@ -1178,7 +1115,6 @@ export function init_manager(options)
 
     $("tb_import").onclick = open_import;
     $("tb_manual").onclick = () => $("manual_dialog").showModal();
-    $("tb_classic_mac").onclick = () => { window.location.href = "classic-mac-boot-test.html"; };
     $("manual_cancel").onclick = () => $("manual_dialog").close();
     $("tb_start").onclick = () => start(selected);
     $("tb_settings").onclick = () => open_settings(selected);
