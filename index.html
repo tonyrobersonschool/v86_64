@@ -276,6 +276,20 @@
                         <td><input type="file" id="hda_image"> or <a id="hda_toggle_empty_disk">create empty hard disk</a></td>
                     </tr>
                     <tr>
+                        <td><label for="pc_disk_size">New PC virtual disk</label></td>
+                        <td>
+                            <select id="pc_disk_size">
+                                <option value="0">No new disk</option>
+                                <option value="128">128 MB</option>
+                                <option value="256">256 MB</option>
+                                <option value="512">512 MB</option>
+                                <option value="1024">1 GB</option>
+                                <option value="2048">2 GB</option>
+                            </select>
+                            <span class="hint">Creates a blank hard disk when no disk image is selected.</span>
+                        </td>
+                    </tr>
+                    <tr>
                         <td><label for="hdb_image">Second hard disk image</label></td>
                         <td><input type="file" id="hdb_image"> or <a id="hdb_toggle_empty_disk">create empty hard disk</a></td>
                     </tr>
