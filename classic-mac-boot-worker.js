@@ -165,8 +165,14 @@ async function startEmulator(data) {
   const romBytes = new Uint8Array(data.romBuffer);
   diskBytes = new Uint8Array(data.diskBuffer);
 
-  if (romBytes.byteLength !== 512 * 1024) {
-    throw new Error("The selected LC II ROM is " + romBytes.byteLength.toLocaleString() + " bytes; this test expects a 512 KB ROM.");
+  if (![512 * 1024, 1024 * 1024].includes(romBytes.byteLength)) {
+    throw new Error("Unsupported Macintosh ROM size: " + romBytes.byteLength.toLocaleString() + " bytes. Choose a 512 KB or 1 MB 68k Mac ROM.");
+  }
+  const romVersion = (romBytes[8] << 8) | romBytes[9];
+  const isClassicRom = romVersion === 0x0276 && romBytes.byteLength === 512 * 1024;
+  const is32BitCleanMacRom = romVersion === 0x067c;
+  if (!isClassicRom && !is32BitCleanMacRom) {
+    throw new Error("This does not appear to be a supported Basilisk II Macintosh ROM. The ROM header is not a recognized 68k Mac ROM signature.");
   }
   if (diskBytes.byteLength < 1024 * 1024) {
     throw new Error("The selected disk image is unexpectedly small.");
@@ -203,14 +209,14 @@ async function startEmulator(data) {
   const wasmBytes = await wasmResponse.arrayBuffer();
 
   const prefs = [
-    "rom LCII.rom",
+    "rom Macintosh.rom",
     "disk " + diskName,
     "bootdrive 0",
     "bootdriver 0",
     "cpu 3",
-    "modelid 31",
+    "modelid 5",
     "fpu false",
-    "ramsize 8388608",
+    "ramsize " + (isClassicRom ? 4194304 : 8388608),
     "screen win/512/384",
     "frameskip 0",
     "nocdrom true",
@@ -244,7 +250,7 @@ async function startEmulator(data) {
       if (!FS) throw new Error("Emscripten filesystem was not ready during preRun.");
       if (!FS.analyzePath("/Shared").exists) FS.mkdir("/Shared");
       FS.createDataFile("/", "prefs", new TextEncoder().encode(prefs), true, true, true);
-      FS.createDataFile("/", "LCII.rom", romBytes, true, true, true);
+      FS.createDataFile("/", "Macintosh.rom", romBytes, true, true, true);
       self.postMessage({ type: "emulator_status", text: "ROM and disk image attached in browser memory. Starting Macintosh…" });
     }],
     onRuntimeInitialized() {
