@@ -224,13 +224,13 @@ label {
     position: relative;
     display: flex;
     flex-direction: column;
-    height: calc(100dvh - 20px);
-    min-height: 520px;
+    height: auto;
+    min-height: calc(100dvh - 20px);
     border: 1px solid var(--line-2);
     border-radius: 6px;
     background: rgba(6, 11, 14, 0.92);
     box-shadow: 0 0 0 1px #000, 0 20px 60px rgba(0, 0, 0, 0.6), inset 0 0 80px rgba(57, 255, 136, 0.03);
-    overflow: hidden;
+    overflow: visible;
 }
 #manager::after {
     /* scanlines */
@@ -332,7 +332,7 @@ label {
 .mgr-body {
     flex: 1;
     display: flex;
-    min-height: 0;
+    min-height: min(70vh, 640px);
 }
 
 .mgr-sidebar {
@@ -352,6 +352,7 @@ label {
 }
 #vm_list {
     flex: 1;
+    max-height: 65vh;
     overflow-y: auto;
     list-style: none;
     margin: 0;
@@ -457,7 +458,7 @@ label {
 
 .mgr-details {
     flex: 1;
-    overflow-y: auto;
+    overflow-y: visible;
     padding: 18px 22px 30px;
 }
 .details-empty {
