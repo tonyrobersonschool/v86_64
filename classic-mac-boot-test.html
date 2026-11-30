@@ -84,7 +84,10 @@ const placeholder = document.getElementById("screen-placeholder");
 const isolation = document.getElementById("isolation");
 const fullscreenButton = document.getElementById("fullscreen");
 const screenWrap = document.getElementById("screen-wrap");
-document.getElementById("back-manager").addEventListener("click", () => { window.location.href = "index.html"; });
+document.getElementById("back-manager").addEventListener("click", () => {
+  if (window.parent !== window) window.parent.postMessage("classic-mac-close", "*");
+  else window.location.href = "index.html";
+});
 
 let worker = null;
 let videoBuffer = null;
