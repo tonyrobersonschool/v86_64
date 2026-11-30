@@ -1148,6 +1148,12 @@ export function init_manager(options)
     $("tb_manual").onclick = () => $("manual_dialog").showModal();
     $("manual_cancel").onclick = () => $("manual_dialog").close();
     $("tb_start").onclick = () => start(selected);
+    $("tb_mac").onclick = () =>
+    {
+        active_category = "mac";
+        render_list();
+        render_details();
+    };
     $("tb_settings").onclick = () => open_settings(selected);
     $("tb_export").onclick = () => selected && export_machine(selected);
     $("tb_remove").onclick = () => remove_machine(selected);
