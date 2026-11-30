@@ -45,6 +45,11 @@ const FILES = [
     "icons/icon-180.png",
     "icons/icon-192.png",
     "icons/icon-512.png",
+    "classic-mac-boot-test.html",
+    "classic-mac-boot-worker.js",
+    "classic-mac-engine/BasiliskII.js",
+    "classic-mac-engine/BasiliskII.wasm",
+    "classic-mac-engine/BASILISKII-LICENSE.txt",
 ];
 const REQUIRED = new Set(["v86.css", "build/v86_all.js", "build/libv86.js", "build/v86.wasm", "bios/seabios.bin", "bios/vgabios.bin"]);
 
