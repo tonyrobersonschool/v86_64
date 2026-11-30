@@ -1,0 +1,6 @@
+[build]
+  command = "rustup toolchain install stable --profile minimal && rustup target add wasm32-unknown-unknown && make all build/v86-fallback.wasm && node pages/build.mjs --out _site && cp _headers _site/_headers && cp classic-mac-boot-test.html classic-mac-boot-worker.js classic-mac-test.html classic-mac-smoke-worker.js _site/ && cp -R classic-mac-engine _site/"
+  publish = "_site"
+
+[build.environment]
+  NODE_VERSION = "24"
