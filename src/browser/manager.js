@@ -5,7 +5,7 @@
 // inserted into the page as text.
 
 import { download } from "../lib.js";
-import { CHECKER_VM_TEMPLATES } from "./checker-vm/index.js";
+import { CHECKER_VM_TEMPLATES, MediaLibrary, createVirtualDisk, openVirtualDisk } from "./checker-vm/index.js";
 import {
     PROFILE_SCHEMA, load_catalogue, load_imported, save_imported, load_overrides, save_overrides,
     parse_profile_text, validate_profile, normalize_profile, profile_media, probe_url, media_label,
@@ -137,6 +137,43 @@ export function init_manager(options)
     const probe_cache = new Map();
     // id -> { type -> File }, local images replacing the served ones (this session only)
     const local_files = new Map();
+    const media_library = new MediaLibrary();
+    const LOCAL_MEDIA_KEY = "checkers-vm.local-media.v1";
+
+    function read_local_media_refs()
+    {
+        try { return JSON.parse(localStorage.getItem(LOCAL_MEDIA_KEY) || "{}"); }
+        catch(e) { return {}; }
+    }
+
+    function write_local_media_refs(refs)
+    {
+        localStorage.setItem(LOCAL_MEDIA_KEY, JSON.stringify(refs));
+    }
+
+    async function restore_local_files(machine)
+    {
+        if(local_files.has(machine.id)) return local_files.get(machine.id);
+        const refs = read_local_media_refs()[machine.id] || {};
+        const local = {};
+        for(const type of ["cdrom", "fda", "fdb"])
+        {
+            if(refs[type] && refs[type].mediaId)
+            {
+                const record = await media_library.get(refs[type].mediaId);
+                if(record && record.blob)
+                {
+                    local[type] = new File([record.blob], record.name, { type: record.type });
+                }
+            }
+        }
+        if(refs.hda && refs.hda.diskId)
+        {
+            local.hda = await openVirtualDisk(refs.hda.diskId);
+        }
+        local_files.set(machine.id, local);
+        return local;
+    }
 
     const list = $("vm_list");
     const details = $("vm_details");
@@ -545,9 +582,12 @@ export function init_manager(options)
 
     // ---- actions ----
 
-    function start(machine)
+    async function start(machine)
     {
         if(!machine) return;
+        let local;
+        try { local = await restore_local_files(machine); }
+        catch(error) { toast("Could not restore this VM’s saved storage: " + error.message, "error"); return; }
         const state = machine_state(machine);
         if(state === "missing" &&
             !window.confirm(`Some images for "${machine.raw["name"]}" were not found on the server. Start anyway?`))
@@ -563,10 +603,9 @@ export function init_manager(options)
         }
 
         const profile = normalize_profile(machine.raw, image_base);
-        const local = local_files.get(machine.id) || {};
         for(const type of Object.keys(local))
         {
-            const image = { buffer: local[type] };
+            const image = local[type] && local[type].get && local[type].set && local[type].load ? local[type] : { buffer: local[type] };
             switch(type)
             {
                 case "cdrom": profile.cdrom = image; break;
@@ -1172,12 +1211,22 @@ export function init_manager(options)
             floppy_input.accept = ".img,.ima,.flp,application/octet-stream";
             floppy_label.appendChild(floppy_input);
 
-            const status = el("p", "hint", "Choose at least one installer image. Attached files are available for this browser session only at this stage.");
-            const warning = el("p", "hint", "This step creates a saved machine profile and attaches your installer media. It does not yet create a writable virtual hard disk; persistent virtual disk creation is a later integration step.");
+            const disk_label = el("label", "field");
+            disk_label.appendChild(el("span", "", "Virtual hard drive size (GiB)"));
+            const disk_input = el("input");
+            disk_input.type = "number";
+            disk_input.min = "0.25";
+            disk_input.max = "128";
+            disk_input.step = "0.25";
+            disk_label.appendChild(disk_input);
+
+            const status = el("p", "hint", "Choose at least one installer image. Installer media and the virtual hard drive will be saved in this browser’s IndexedDB storage.");
+            const warning = el("p", "hint", "Virtual disks are sparse: the selected capacity does not reserve that amount of browser storage immediately. Browser data can still be cleared or evicted; export/backup support is not included yet.");
 
             function render_template_preview()
             {
                 const template = CHECKER_VM_TEMPLATES.find(item => item.id === picker.value) || CHECKER_VM_TEMPLATES[0];
+                disk_input.value = String(template.suggestedDiskGiB);
                 preview.textContent = "";
                 const heading = el("h3", "detail-head", template.name);
                 preview.appendChild(heading);
@@ -1215,7 +1264,7 @@ export function init_manager(options)
             close.onclick = () => template_dialog.close();
             const create = el("button", "", "Create VM");
             create.type = "button";
-            create.onclick = function()
+            create.onclick = async function()
             {
                 const template = CHECKER_VM_TEMPLATES.find(item => item.id === picker.value);
                 if(!template) return;
@@ -1242,6 +1291,13 @@ export function init_manager(options)
 
                 const id = unique_template_id(template);
                 const architecture = arch_picker.value || template.architectures[0];
+                const disk_size = Number(disk_input.value);
+                if(!Number.isFinite(disk_size) || disk_size < 0.25 || disk_size > 128)
+                {
+                    status.textContent = "Virtual disk size must be between 0.25 and 128 GiB.";
+                    status.className = "hint hint-error";
+                    return;
+                }
                 const profile = {
                     schema: PROFILE_SCHEMA,
                     id,
@@ -1262,6 +1318,7 @@ export function init_manager(options)
                         net_device_type: "ne2k",
                     },
                     media: {},
+                    checkerVM: { storage: "indexeddb-sparse-v1" },
                 };
                 const local = {};
                 if(iso)
@@ -1274,6 +1331,7 @@ export function init_manager(options)
                     profile.media.fda = { url: "local-" + id + ".img" };
                     local.fda = floppy;
                 }
+                profile.media.hda = { url: "local-" + id + "-disk.img", size: disk_size * 1024 * 1024 * 1024, async: true };
                 const errors = validate_profile(profile);
                 if(errors.length)
                 {
@@ -1281,13 +1339,33 @@ export function init_manager(options)
                     status.className = "hint hint-error";
                     return;
                 }
-                local_files.set(id, local);
-                import_profiles([profile]);
-                template_dialog.close();
-                toast("Created " + template.name + ". Attach or create a virtual hard disk before installing an OS.", "ok");
+                create.disabled = true;
+                create.textContent = "Creating…";
+                try
+                {
+                    const disk = await createVirtualDisk({ name: template.name + " virtual disk", sizeGiB: disk_size });
+                    local.hda = await openVirtualDisk(disk.id);
+                    const refs = read_local_media_refs();
+                    refs[id] = refs[id] || {};
+                    if(iso) refs[id].cdrom = { mediaId: (await media_library.put(iso, "installer-iso")).id };
+                    if(floppy) refs[id].fda = { mediaId: (await media_library.put(floppy, "installer-floppy")).id };
+                    refs[id].hda = { diskId: disk.id };
+                    write_local_media_refs(refs);
+                    local_files.set(id, local);
+                    import_profiles([profile]);
+                    template_dialog.close();
+                    toast("Created " + template.name + " with a " + disk_size + " GiB persistent virtual disk.", "ok");
+                }
+                catch(error)
+                {
+                    status.textContent = "Storage creation failed: " + error.message;
+                    status.className = "hint hint-error";
+                    create.disabled = false;
+                    create.textContent = "Create VM";
+                }
             };
 
-            body.append(intro, picker_label, arch_label, preview, media_heading, iso_label, floppy_label, status, warning);
+            body.append(intro, picker_label, arch_label, preview, disk_label, media_heading, iso_label, floppy_label, status, warning);
             buttons.append(close, create);
             template_dialog.append(title, body, buttons);
             document.body.appendChild(template_dialog);
