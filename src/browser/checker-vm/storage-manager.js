@@ -16,14 +16,14 @@ const CHUNK_STORE = "diskChunks";
 const CHUNK_SIZE = 1024 * 1024;
 const MIN_BLOCK_SIZE = 256;
 
-function requestToPromise(request) {
+function request_to_promise(request) {
     return new Promise((resolve, reject) => {
         request.onsuccess = () => resolve(request.result);
         request.onerror = () => reject(request.error || new Error("IndexedDB request failed"));
     });
 }
 
-function transactionDone(tx) {
+function transaction_done(tx) {
     return new Promise((resolve, reject) => {
         tx.oncomplete = resolve;
         tx.onerror = () => reject(tx.error || new Error("Storage transaction failed"));
@@ -31,31 +31,31 @@ function transactionDone(tx) {
     });
 }
 
-function makeId(prefix) {
+function make_id(prefix) {
     return globalThis.crypto?.randomUUID?.() || prefix + "-" + Date.now() + "-" + Math.random().toString(16).slice(2);
 }
 
-let databasePromise;
+let database_promise;
 
-function openDatabase() {
-    if (databasePromise) return databasePromise;
-    databasePromise = new Promise((resolve, reject) => {
-        if (!globalThis.indexedDB) {
+function open_database() {
+    if(database_promise) return database_promise;
+    database_promise = new Promise((resolve, reject) => {
+        if(!globalThis.globalThis.indexedDB) {
             reject(new Error("IndexedDB is unavailable in this browser."));
             return;
         }
-        const request = indexedDB.open(DB_NAME, DB_VERSION);
+        const request = globalThis.indexedDB.open(DB_NAME, DB_VERSION);
         request.onupgradeneeded = () => {
             const db = request.result;
-            if (!db.objectStoreNames.contains(MEDIA_STORE)) {
+            if(!db.objectStoreNames.contains(MEDIA_STORE)) {
                 const store = db.createObjectStore(MEDIA_STORE, { keyPath: "id" });
                 store.createIndex("kind", "kind", { unique: false });
                 store.createIndex("name", "name", { unique: false });
             }
-            if (!db.objectStoreNames.contains(DISK_STORE)) {
+            if(!db.objectStoreNames.contains(DISK_STORE)) {
                 db.createObjectStore(DISK_STORE, { keyPath: "id" });
             }
-            if (!db.objectStoreNames.contains(CHUNK_STORE)) {
+            if(!db.objectStoreNames.contains(CHUNK_STORE)) {
                 const store = db.createObjectStore(CHUNK_STORE, { keyPath: "key" });
                 store.createIndex("diskId", "diskId", { unique: false });
             }
@@ -65,19 +65,19 @@ function openDatabase() {
             resolve(request.result);
         };
         request.onerror = () => {
-            databasePromise = null;
+            database_promise = null;
             reject(request.error || new Error("Could not open VM storage."));
         };
     });
-    return databasePromise;
+    return database_promise;
 }
 
 export class MediaLibrary {
     async put(file, kind = "media") {
-        if (!(file instanceof Blob)) throw new TypeError("Expected a File or Blob.");
-        const db = await openDatabase();
+        if(!(file instanceof Blob)) throw new TypeError("Expected a File or Blob.");
+        const db = await open_database();
         const record = {
-            id: makeId("media"),
+            id: make_id("media"),
             name: file.name || "Imported media",
             kind,
             type: file.type || "application/octet-stream",
@@ -87,31 +87,31 @@ export class MediaLibrary {
         };
         const tx = db.transaction(MEDIA_STORE, "readwrite");
         tx.objectStore(MEDIA_STORE).put(record);
-        await transactionDone(tx);
+        await transaction_done(tx);
         const { blob, ...metadata } = record;
         return metadata;
     }
 
     async get(id) {
-        const db = await openDatabase();
+        const db = await open_database();
         const tx = db.transaction(MEDIA_STORE, "readonly");
-        const record = await requestToPromise(tx.objectStore(MEDIA_STORE).get(id));
+        const record = await request_to_promise(tx.objectStore(MEDIA_STORE).get(id));
         return record || null;
     }
 
     async list(kind) {
-        const db = await openDatabase();
+        const db = await open_database();
         const tx = db.transaction(MEDIA_STORE, "readonly");
-        const records = await requestToPromise(tx.objectStore(MEDIA_STORE).getAll());
+        const records = await request_to_promise(tx.objectStore(MEDIA_STORE).getAll());
         return records.filter(record => !kind || record.kind === kind)
             .map(({ blob, ...metadata }) => metadata);
     }
 
     async remove(id) {
-        const db = await openDatabase();
+        const db = await open_database();
         const tx = db.transaction(MEDIA_STORE, "readwrite");
         tx.objectStore(MEDIA_STORE).delete(id);
-        await transactionDone(tx);
+        await transaction_done(tx);
     }
 }
 
@@ -123,44 +123,44 @@ export class MediaLibrary {
 export class PersistentDiskBuffer {
     constructor(id) {
         this.id = id;
-        this.byteLength = 0;
+        this.byte_length = 0;
         this.onload = undefined;
         this.onprogress = undefined;
         this.cache = new Map();
-        this.writeQueue = Promise.resolve();
+        this.write_queue = Promise.resolve();
         this.metadata = null;
     }
 
     async load() {
-        const db = await openDatabase();
+        const db = await open_database();
         const tx = db.transaction(DISK_STORE, "readonly");
-        const metadata = await requestToPromise(tx.objectStore(DISK_STORE).get(this.id));
-        if (!metadata) throw new Error("Virtual disk not found: " + this.id);
+        const metadata = await request_to_promise(tx.objectStore(DISK_STORE).get(this.id));
+        if(!metadata) throw new Error("Virtual disk not found: " + this.id);
         this.metadata = metadata;
-        this.byteLength = metadata.byteLength;
+        this.byte_length = metadata.byte_length;
         this.onload?.({ buffer: undefined });
     }
 
     async readChunk(index) {
-        if (this.cache.has(index)) return this.cache.get(index);
-        const db = await openDatabase();
+        if(this.cache.has(index)) return this.cache.get(index);
+        const db = await open_database();
         const tx = db.transaction(CHUNK_STORE, "readonly");
-        const record = await requestToPromise(tx.objectStore(CHUNK_STORE).get(this.id + ":" + index));
+        const record = await request_to_promise(tx.objectStore(CHUNK_STORE).get(this.id + ":" + index));
         const bytes = record ? new Uint8Array(record.data) : new Uint8Array(CHUNK_SIZE);
         this.cache.set(index, bytes);
         return bytes;
     }
 
     get(start, len, callback) {
-        if (!Number.isSafeInteger(start) || !Number.isSafeInteger(len) ||
-            start < 0 || len <= 0 || start + len > this.byteLength ||
+        if(!Number.isSafeInteger(start) || !Number.isSafeInteger(len) ||
+            start < 0 || len <= 0 || start + len > this.byte_length ||
             start % MIN_BLOCK_SIZE || len % MIN_BLOCK_SIZE) {
             throw new RangeError("Invalid virtual disk read range.");
         }
-        this.writeQueue.then(async () => {
+        this.write_queue.then(async () => {
             const result = new Uint8Array(len);
             let copied = 0;
-            while (copied < len) {
+            while(copied < len) {
                 const absolute = start + copied;
                 const index = Math.floor(absolute / CHUNK_SIZE);
                 const within = absolute % CHUNK_SIZE;
@@ -174,21 +174,21 @@ export class PersistentDiskBuffer {
     }
 
     set(start, data, callback) {
-        if (!(data instanceof Uint8Array) || !Number.isSafeInteger(start) ||
-            start < 0 || !data.byteLength || start + data.byteLength > this.byteLength ||
-            start % MIN_BLOCK_SIZE || data.byteLength % MIN_BLOCK_SIZE) {
+        if(!(data instanceof Uint8Array) || !Number.isSafeInteger(start) ||
+            start < 0 || !data.byte_length || start + data.byte_length > this.byte_length ||
+            start % MIN_BLOCK_SIZE || data.byte_length % MIN_BLOCK_SIZE) {
             throw new RangeError("Invalid virtual disk write range.");
         }
         const copy = data.slice();
-        this.writeQueue = this.writeQueue.catch(() => {}).then(async () => {
-            const db = await openDatabase();
+        this.write_queue = this.write_queue.catch(() => {}).then(async () => {
+            const db = await open_database();
             let consumed = 0;
-            while (consumed < copy.byteLength) {
+            while(consumed < copy.byte_length) {
                 const absolute = start + consumed;
                 const index = Math.floor(absolute / CHUNK_SIZE);
                 const within = absolute % CHUNK_SIZE;
                 const chunk = (await this.readChunk(index)).slice();
-                const count = Math.min(copy.byteLength - consumed, CHUNK_SIZE - within);
+                const count = Math.min(copy.byte_length - consumed, CHUNK_SIZE - within);
                 chunk.set(copy.subarray(consumed, consumed + count), within);
                 const tx = db.transaction(CHUNK_STORE, "readwrite");
                 tx.objectStore(CHUNK_STORE).put({
@@ -197,13 +197,13 @@ export class PersistentDiskBuffer {
                     index,
                     data: chunk.buffer,
                 });
-                await transactionDone(tx);
+                await transaction_done(tx);
                 this.cache.set(index, chunk);
                 consumed += count;
             }
             callback?.();
         });
-        this.writeQueue.catch(error => console.error("Checker’s VM disk write failed", error));
+        this.write_queue.catch(error => console.error("Checker’s VM disk write failed", error));
     }
 
     get_and_cache(start, len, callback) {
@@ -211,10 +211,10 @@ export class PersistentDiskBuffer {
     }
 
     get_from_cache(start, len) {
-        if (start < 0 || len <= 0 || start + len > this.byteLength) return undefined;
+        if(start < 0 || len <= 0 || start + len > this.byte_length) return undefined;
         const first = Math.floor(start / CHUNK_SIZE);
         const last = Math.floor((start + len - 1) / CHUNK_SIZE);
-        if (first !== last || !this.cache.has(first)) return undefined;
+        if(first !== last || !this.cache.has(first)) return undefined;
         const offset = start % CHUNK_SIZE;
         return this.cache.get(first).subarray(offset, offset + len);
     }
@@ -226,65 +226,65 @@ export class PersistentDiskBuffer {
     get_state() {
         // Guest disk sectors are persisted separately; emulator snapshots need
         // only retain the disk identity and geometry.
-        return [this.id, this.byteLength];
+        return [this.id, this.byte_length];
     }
 
     set_state(state) {
-        if (!state || state[0] !== this.id || state[1] !== this.byteLength) {
+        if(!state || state[0] !== this.id || state[1] !== this.byte_length) {
             throw new Error("Snapshot virtual disk identity or size does not match.");
         }
     }
 }
 
 /** Create a sparse disk. Unwritten sectors return zeroes and use no chunk quota. */
-export async function createVirtualDisk({ name = "New Virtual Disk", sizeGiB = 8 } = {}) {
-    if (!Number.isFinite(sizeGiB) || sizeGiB < 0.25 || sizeGiB > 128) {
+export async function create_virtual_disk({ name = "New Virtual Disk", size_gib = 8 } = {}) {
+    if(!Number.isFinite(size_gib) || size_gib < 0.25 || size_gib > 128) {
         throw new RangeError("Virtual disk size must be between 0.25 and 128 GiB.");
     }
-    const byteLength = Math.floor(sizeGiB * 1024 * 1024 * 1024 / MIN_BLOCK_SIZE) * MIN_BLOCK_SIZE;
-    if (!Number.isSafeInteger(byteLength)) throw new RangeError("Virtual disk size is not supported.");
+    const byte_length = Math.floor(size_gib * 1024 * 1024 * 1024 / MIN_BLOCK_SIZE) * MIN_BLOCK_SIZE;
+    if(!Number.isSafeInteger(byte_length)) throw new RangeError("Virtual disk size is not supported.");
     const metadata = {
-        id: makeId("disk"),
+        id: make_id("disk"),
         name: String(name).slice(0, 100),
-        byteLength,
-        sizeGiB,
+        byte_length,
+        size_gib,
         sectorSize: 512,
         chunkSize: CHUNK_SIZE,
         sparse: true,
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
     };
-    const db = await openDatabase();
+    const db = await open_database();
     const tx = db.transaction(DISK_STORE, "readwrite");
     tx.objectStore(DISK_STORE).add(metadata);
-    await transactionDone(tx);
+    await transaction_done(tx);
     return { ...metadata };
 }
 
-export async function openVirtualDisk(id) {
+export async function open_virtual_disk(id) {
     const disk = new PersistentDiskBuffer(id);
     await disk.load();
     return disk;
 }
 
-export async function listVirtualDisks() {
-    const db = await openDatabase();
+export async function list_virtual_disks() {
+    const db = await open_database();
     const tx = db.transaction(DISK_STORE, "readonly");
-    return await requestToPromise(tx.objectStore(DISK_STORE).getAll());
+    return await request_to_promise(tx.objectStore(DISK_STORE).getAll());
 }
 
-export async function deleteVirtualDisk(id) {
-    const db = await openDatabase();
+export async function delete_virtual_disk(id) {
+    const db = await open_database();
     const tx = db.transaction([DISK_STORE, CHUNK_STORE], "readwrite");
     tx.objectStore(DISK_STORE).delete(id);
     const index = tx.objectStore(CHUNK_STORE).index("diskId");
-    const request = index.openKeyCursor(IDBKeyRange.only(id));
+    const request = index.openKeyCursor(globalThis.IDBKeyRange.only(id));
     request.onsuccess = () => {
         const cursor = request.result;
-        if (cursor) {
+        if(cursor) {
             tx.objectStore(CHUNK_STORE).delete(cursor.primaryKey);
             cursor.continue();
         }
     };
-    await transactionDone(tx);
+    await transaction_done(tx);
 }
