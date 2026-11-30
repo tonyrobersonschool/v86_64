@@ -1,5 +1,5 @@
-export { CHECKER_VM_TEMPLATES, getTemplate } from "./templates.js";
+export { CHECKER_VM_TEMPLATES, get_template } from "./templates.js";
 export { VMRegistry } from "./session-manager.js";
-export { MediaLibrary, PersistentDiskBuffer, createVirtualDisk, openVirtualDisk, listVirtualDisks, deleteVirtualDisk } from "./storage-manager.js";
-export { installKeyboardBridge, shouldForwardKey } from "./keyboard-bridge.js";
-export { recordVMEvent, readVMEvents, clearVMEvents } from "./recovery.js";
+export { MediaLibrary, PersistentDiskBuffer, create_virtual_disk, open_virtual_disk, list_virtual_disks, delete_virtual_disk } from "./storage-manager.js";
+export { install_keyboard_bridge, should_forward_key } from "./keyboard-bridge.js";
+export { record_vm_event, read_vm_events, clear_vm_events } from "./recovery.js";
