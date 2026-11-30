@@ -1227,13 +1227,13 @@ export function init_manager(options)
                     status.className = "hint hint-error";
                     return;
                 }
-                if(iso && !/\\.iso$/i.test(iso.name))
+                if(iso && !/\.iso$/i.test(iso.name))
                 {
                     status.textContent = "The optical installer must be an .iso file.";
                     status.className = "hint hint-error";
                     return;
                 }
-                if(floppy && (!/\\.(img|ima|flp)$/i.test(floppy.name) || floppy.size > 2949120))
+                if(floppy && (!/\.(img|ima|flp)$/i.test(floppy.name) || floppy.size > 2949120))
                 {
                     status.textContent = "The floppy image must be .img, .ima or .flp and no larger than 2.88 MiB.";
                     status.className = "hint hint-error";
