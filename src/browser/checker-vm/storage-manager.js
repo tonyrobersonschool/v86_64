@@ -180,7 +180,7 @@ export class PersistentDiskBuffer {
             throw new RangeError("Invalid virtual disk write range.");
         }
         const copy = data.slice();
-        this.writeQueue = this.writeQueue.then(async () => {
+        this.writeQueue = this.writeQueue.catch(() => {}).then(async () => {
             const db = await openDatabase();
             let consumed = 0;
             while (consumed < copy.byteLength) {
