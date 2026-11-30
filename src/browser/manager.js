@@ -1112,9 +1112,19 @@ export function init_manager(options)
         refresh(true);
     };
 
-    // ---- Checker’s VM template catalogue ----
+    // ---- Checker’s VM template catalogue and creation wizard ----
 
     let template_dialog = null;
+
+    function unique_template_id(template)
+    {
+        const base = "checker-" + template.id;
+        const used = new Set([...catalogue, ...load_imported()].map(p => p["id"]));
+        if(!used.has(base)) return base;
+        let n = 2;
+        while(used.has(base + "-" + n)) n++;
+        return base + "-" + n;
+    }
 
     function open_templates()
     {
@@ -1123,9 +1133,9 @@ export function init_manager(options)
             template_dialog = el("dialog", "win");
             template_dialog.setAttribute("aria-label", "Checker’s VM templates");
 
-            const title = el("div", "win-title", "Checker’s VM · Choose an operating system");
+            const title = el("div", "win-title", "Checker’s VM · Create a computer");
             const body = el("div", "win-body");
-            const intro = el("p", "", "Choose a starting hardware profile. These are suggested settings only; compatibility has not yet been certified. You will attach your own installation media in the next setup step.");
+            const intro = el("p", "", "Choose an operating system, then attach its installer ISO or floppy image. The VM profile will be added to this browser’s machine list. Template settings are starting suggestions, not certified compatibility claims.");
             const picker_label = el("label", "field");
             picker_label.appendChild(el("span", "", "Operating system"));
             const picker = el("select");
@@ -1138,8 +1148,32 @@ export function init_manager(options)
             }
             picker_label.appendChild(picker);
 
+            const arch_label = el("label", "field");
+            arch_label.appendChild(el("span", "", "Architecture"));
+            const arch_picker = el("select");
+            arch_picker.id = "checker_vm_template_arch";
+            arch_label.appendChild(arch_picker);
+
             const preview = el("section", "detail-box");
             preview.id = "checker_vm_template_preview";
+
+            const media_heading = el("h3", "detail-head", "Installation media");
+            const iso_label = el("label", "field");
+            iso_label.appendChild(el("span", "", "ISO image (optional if using a floppy)"));
+            const iso_input = el("input");
+            iso_input.type = "file";
+            iso_input.accept = ".iso,application/x-iso9660-image";
+            iso_label.appendChild(iso_input);
+
+            const floppy_label = el("label", "field");
+            floppy_label.appendChild(el("span", "", "Floppy image (optional if using an ISO)"));
+            const floppy_input = el("input");
+            floppy_input.type = "file";
+            floppy_input.accept = ".img,.ima,.flp,application/octet-stream";
+            floppy_label.appendChild(floppy_input);
+
+            const status = el("p", "hint", "Choose at least one installer image. Attached files are available for this browser session only at this stage.");
+            const warning = el("p", "hint", "This step creates a saved machine profile and attaches your installer media. It does not yet create a writable virtual hard disk; persistent virtual disk creation is a later integration step.");
 
             function render_template_preview()
             {
@@ -1149,10 +1183,9 @@ export function init_manager(options)
                 preview.appendChild(heading);
                 const rows = el("dl", "detail-rows");
                 const values = [
-                    ["Architecture", template.architectures.join(" / ")],
                     ["Suggested RAM", template.suggestedMemoryMiB + " MiB"],
-                    ["Suggested disk", template.suggestedDiskGiB + " GiB"],
-                    ["Media", template.media.join(" or ")],
+                    ["Suggested disk target", template.suggestedDiskGiB + " GiB (not created yet)"],
+                    ["Media accepted", template.media.join(" or ")],
                     ["Template status", template.status],
                 ];
                 if(template.storageProfile) values.push(["Storage profile", template.storageProfile]);
@@ -1162,18 +1195,100 @@ export function init_manager(options)
                     rows.appendChild(el("dt", "", key));
                     rows.appendChild(el("dd", "", value));
                 }
+
+                arch_picker.textContent = "";
+                for(const arch of template.architectures)
+                {
+                    const option = el("option", "", arch);
+                    option.value = arch;
+                    arch_picker.appendChild(option);
+                }
+                arch_label.hidden = template.architectures.length < 2;
                 preview.appendChild(rows);
             }
             picker.onchange = render_template_preview;
             render_template_preview();
 
-            const warning = el("p", "hint", "No VM is created by this catalogue preview yet. The next integration step will connect a selected template to ISO/floppy attachment and machine creation.");
-            body.append(intro, picker_label, preview, warning);
-
             const buttons = el("div", "win-buttons");
-            const close = el("button", "ghost", "Close");
+            const close = el("button", "ghost", "Cancel");
+            close.type = "button";
             close.onclick = () => template_dialog.close();
-            buttons.appendChild(close);
+            const create = el("button", "", "Create VM");
+            create.type = "button";
+            create.onclick = function()
+            {
+                const template = CHECKER_VM_TEMPLATES.find(item => item.id === picker.value);
+                if(!template) return;
+                const iso = iso_input.files && iso_input.files[0];
+                const floppy = floppy_input.files && floppy_input.files[0];
+                if(!iso && !floppy)
+                {
+                    status.textContent = "Select an ISO or floppy image before creating the VM.";
+                    status.className = "hint hint-error";
+                    return;
+                }
+                if(iso && !/\\.iso$/i.test(iso.name))
+                {
+                    status.textContent = "The optical installer must be an .iso file.";
+                    status.className = "hint hint-error";
+                    return;
+                }
+                if(floppy && (!/\\.(img|ima|flp)$/i.test(floppy.name) || floppy.size > 2949120))
+                {
+                    status.textContent = "The floppy image must be .img, .ima or .flp and no larger than 2.88 MiB.";
+                    status.className = "hint hint-error";
+                    return;
+                }
+
+                const id = unique_template_id(template);
+                const architecture = arch_picker.value || template.architectures[0];
+                const profile = {
+                    schema: PROFILE_SCHEMA,
+                    id,
+                    name: template.name,
+                    os: {
+                        family: template.family === "windows" ? "Windows" : template.family,
+                        distro: template.name,
+                        version: template.name,
+                        arch: architecture === "x86-64" ? "x86_64" : "x86",
+                        ui: "graphical",
+                    },
+                    description: "Created from a Checker’s VM template. Compatibility status: untested.",
+                    machine: {
+                        memory_mb: template.suggestedMemoryMiB,
+                        vram_mb: 8,
+                        acpi: template.family === "windows",
+                        boot_order: iso ? "cd,fd,hd" : "fd,cd,hd",
+                        net_device_type: "ne2k",
+                    },
+                    media: {},
+                };
+                const local = {};
+                if(iso)
+                {
+                    profile.media.cdrom = { url: "local-" + id + ".iso", async: true };
+                    local.cdrom = iso;
+                }
+                if(floppy)
+                {
+                    profile.media.fda = { url: "local-" + id + ".img" };
+                    local.fda = floppy;
+                }
+                const errors = validate_profile(profile);
+                if(errors.length)
+                {
+                    status.textContent = "Could not create this profile: " + errors.join("; ");
+                    status.className = "hint hint-error";
+                    return;
+                }
+                local_files.set(id, local);
+                import_profiles([profile]);
+                template_dialog.close();
+                toast("Created " + template.name + ". Attach or create a virtual hard disk before installing an OS.", "ok");
+            };
+
+            body.append(intro, picker_label, arch_label, preview, media_heading, iso_label, floppy_label, status, warning);
+            buttons.append(close, create);
             template_dialog.append(title, body, buttons);
             document.body.appendChild(template_dialog);
         }
