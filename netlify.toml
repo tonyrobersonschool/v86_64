@@ -1,5 +1,5 @@
 [build]
-  command = "echo '--- compiler diagnostics ---' && echo PATH=$PATH && command -v clang || true && ls -ld /usr/bin/clang* /usr/local/bin/clang* 2>/dev/null || true && command -v java || true && command -v rustup || true && rustup toolchain install stable --profile minimal && rustup target add wasm32-unknown-unknown && make all build/v86-fallback.wasm && node pages/build.mjs --out _site && cp _headers _site/_headers && cp classic-mac-boot-test.html classic-mac-boot-worker.js classic-mac-test.html classic-mac-smoke-worker.js _site/ && cp -R classic-mac-engine _site/"
+  command = "mkdir -p .zig && curl -fL --retry 3 https://ziglang.org/download/0.14.1/zig-x86_64-linux-0.14.1.tar.xz | tar -xJ --strip-components=1 -C .zig && sed -i 's/clang -c/.zig\\/zig cc -target wasm32-freestanding -c/g' Makefile && rustup toolchain install stable --profile minimal && rustup target add wasm32-unknown-unknown && make all build/v86-fallback.wasm && node pages/build.mjs --out _site && cp _headers _site/_headers && cp classic-mac-boot-test.html classic-mac-boot-worker.js classic-mac-test.html classic-mac-smoke-worker.js _site/ && cp -R classic-mac-engine _site/"
   publish = "_site"
 
 [build.environment]
