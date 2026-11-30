@@ -7,13 +7,13 @@
  */
 const STORAGE_KEY = "checkers-vm.sessions.v1";
 
-function makeId() {
-    if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID();
+function make_id() {
+    if(globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID();
     return `vm-${Date.now()}-${Math.random().toString(16).slice(2)}`;
 }
 
 export class VMRegistry {
-    constructor(storage = globalThis.localStorage) {
+    constructor(storage = globalThis.globalThis.localStorage) {
         this.storage = storage;
         this.sessions = new Map();
         this.load();
@@ -23,8 +23,8 @@ export class VMRegistry {
         try {
             const raw = this.storage?.getItem(STORAGE_KEY);
             const records = raw ? JSON.parse(raw) : [];
-            for (const record of records) {
-                if (record && typeof record.id === "string") {
+            for(const record of records) {
+                if(record && typeof record.id === "string") {
                     this.sessions.set(record.id, {
                         ...record,
                         // A browser refresh destroys live JS emulator state.
@@ -33,7 +33,7 @@ export class VMRegistry {
                     });
                 }
             }
-        } catch (error) {
+        } catch(error) {
             console.warn("Checker’s VM: unable to load session metadata", error);
         }
     }
@@ -42,7 +42,7 @@ export class VMRegistry {
         try {
             this.storage?.setItem(STORAGE_KEY, JSON.stringify(this.list()));
             return true;
-        } catch (error) {
+        } catch(error) {
             console.error("Checker’s VM: unable to save session metadata", error);
             return false;
         }
@@ -50,15 +50,15 @@ export class VMRegistry {
 
     create(config) {
         const record = {
-            id: makeId(),
+            id: make_id(),
             name: config.name || "New Computer",
             templateId: config.templateId || "custom",
             architecture: config.architecture || "auto",
             memoryMiB: config.memoryMiB ?? null,
             diskGiB: config.diskGiB ?? null,
             status: "stopped",
-            createdAt: new Date().toISOString(),
-            updatedAt: new Date().toISOString(),
+            created_at: new Date().toISOString(),
+            updated_at: new Date().toISOString(),
         };
         this.sessions.set(record.id, record);
         this.persist();
@@ -67,12 +67,12 @@ export class VMRegistry {
 
     update(id, patch) {
         const current = this.sessions.get(id);
-        if (!current) throw new Error(`Unknown VM: ${id}`);
+        if(!current) throw new Error(`Unknown VM: ${id}`);
         const next = {
             ...current,
             ...patch,
             id: current.id,
-            updatedAt: new Date().toISOString(),
+            updated_at: new Date().toISOString(),
         };
         this.sessions.set(id, next);
         this.persist();
