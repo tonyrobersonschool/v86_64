@@ -31,6 +31,7 @@ const catalogue = arg("--catalogue", process.env.V86_CATALOGUE_URL || site.catal
 const site_url = (process.env.V86_SITE_URL || site.site_url).replace(/\/?$/, "/");
 
 const FILES = [
+    "_headers",
     "v86.css",
     "classic-mac-boot-test.html",
     "classic-mac-boot-worker.js",
