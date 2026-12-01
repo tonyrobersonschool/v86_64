@@ -22,7 +22,7 @@ export function should_forward_key(event, vm_has_focus) {
     return FORWARDABLE.has(event.key);
 }
 
-/** @param {{target: !EventTarget, vm_has_focus: (function():boolean)=, send_key_down: !Function, send_key_up: !Function}} options */
+/** @param {{target: !EventTarget, vm_has_focus: (function(): boolean)|undefined, send_key_down: !Function, send_key_up: !Function}} options */
 export function install_keyboard_bridge({
     target,
     vm_has_focus = () => false,
