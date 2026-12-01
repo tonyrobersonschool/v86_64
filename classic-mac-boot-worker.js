@@ -155,7 +155,7 @@ function createDisksApi() {
 
 async function startEmulator(data) {
   if (typeof SharedArrayBuffer === "undefined" || !self.crossOriginIsolated) {
-    throw new Error("SharedArrayBuffer is unavailable. The test site needs the Netlify COOP/COEP headers, then reload the page.");
+    throw new Error("SharedArrayBuffer is unavailable. Reload Checker’s VM after the GitHub Pages isolation setup finishes.");
   }
 
   if (!(data.romBuffer instanceof ArrayBuffer) || !(data.diskBuffer instanceof ArrayBuffer)) {
