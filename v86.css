@@ -1989,3 +1989,43 @@ dialog.win .win-buttons {
         gap: 5px;
     }
 }
+
+
+
+/* Calm, approachable Checker’s VM desktop theme */
+:root { color-scheme: light; --bg:#f4f1eb; --bg-1:#ebe7df; --bg-2:#fff; --bg-3:#f7f5f0; --line:#e2ddd3; --line-2:#d5cec2; --fg:#34332f; --dim:#817d74; --green:#557b68; --green-2:#668c78; --cyan:#647f91; --amber:#b58a50; --red:#b96862; --mono:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; --glow:none; }
+body { background:#f4f1eb; color:var(--fg); font-family:var(--mono); font-size:14px; }
+a,.glow,h4,.brand-glyph,.mgr-prompt,.tb-start:not(:disabled) { color:#557b68; text-shadow:none; }
+a:hover { color:#365d49; text-shadow:none; }
+#manager { border:1px solid #e2ddd3; border-radius:16px; background:#fff; box-shadow:0 12px 40px rgba(60,52,40,.10); }
+#manager::after { display:none; }
+.mgr-titlebar { background:#fff; border-bottom-color:var(--line); padding:15px 20px; }
+.brand { letter-spacing:0; font-size:18px; }
+.mgr-toolbar { background:#fbfaf7; border-bottom-color:var(--line); gap:7px; padding:10px 14px; flex-wrap:wrap; }
+.tb { border:1px solid transparent; border-radius:9px; letter-spacing:0; font-size:12px; min-width:68px; }
+.tb:hover:not(:disabled) { background:#f0eee8; border-color:#e2ddd3; color:#405f4e; box-shadow:none; }
+button,.file-button { color:var(--fg); background:#f7f5f0; border:1px solid #ded8cd; border-radius:9px; }
+button:hover:not(:disabled),.file-button:hover { border-color:#b8c8bd; color:#405f4e; box-shadow:none; }
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible { outline:2px solid #8da997; }
+input[type=text],input[type=url],input[type=search],input[type=number],select,textarea { color:#34332f; background:#fff; border-color:#ded8cd; border-radius:8px; }
+input[type=checkbox],input[type=range] { accent-color:#668c78; }
+.mgr-sidebar { background:#fbfaf7; border-right-color:var(--line); }
+.side-head { color:#77736b; letter-spacing:.04em; border-bottom-color:var(--line); }
+.vm-item { border-radius:10px; padding:10px; }
+.vm-item:hover { background:#f3f1eb; border-color:#e7e1d7; }
+.vm-item.selected { background:#edf3ee; border-color:#d5e1d7; box-shadow:inset 3px 0 0 #6d927b; }
+.vm-item-name { color:#34332f; }
+.vm-item-sub,.dim,.hint { color:#817d74; }
+.details-title h2 { color:#34332f; text-shadow:none; }
+.term-preview { background:#f7f5f0; border:1px solid #e8e2d8; border-radius:12px; color:#66645d; }
+.term-prompt { color:#668c78; }
+.detail-box { background:#fff; border:1px solid #e9e4db; border-radius:12px; box-shadow:0 2px 8px rgba(50,44,34,.035); }
+.detail-head { color:#557b68; letter-spacing:0; text-transform:none; }
+.big-start { background:#668c78; color:#fff; border-color:#668c78; border-radius:10px; }
+.big-start:hover:not(:disabled) { background:#557b68; color:#fff; border-color:#557b68; }
+.mgr-status { background:#fbfaf7; border-top-color:var(--line); color:#817d74; }
+.win,.win-wide { background:#fff; color:#34332f; border:1px solid #e2ddd3; border-radius:14px; box-shadow:0 20px 60px rgba(40,35,28,.18); }
+.win-title { background:#fbfaf7; color:#34332f; border-bottom-color:var(--line); }
+.win-tab.active { color:#557b68; border-color:#d5e1d7; background:#edf3ee; }
+.tb-danger:hover:not(:disabled) { border-color:#c77c76!important; color:#a34e49!important; box-shadow:none!important; }
+@media(max-width:760px) { body{padding:0} #manager{height:100dvh;min-height:0;border-radius:0} .mgr-toolbar{overflow-x:auto;flex-wrap:nowrap} .search input{width:145px} }
