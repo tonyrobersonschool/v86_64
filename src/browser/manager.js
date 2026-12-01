@@ -214,7 +214,7 @@ export function init_manager(options)
         if(local_files.has(machine.id)) return local_files.get(machine.id);
         const refs = local_media_refs_for(machine);
         const local = {};
-        for(const type of ["cdrom", "fda", "fdb"])
+        for(const type of ["cdrom", "hda", "hdb", "fda", "fdb", "bzimage", "initrd", "multiboot", "state"])
         {
             if(refs[type] && refs[type].mediaId)
             {
@@ -226,9 +226,12 @@ export function init_manager(options)
                 local[type] = new File([record.blob], record.name, { type: record.type });
             }
         }
-        if(refs.hda && refs.hda.diskId)
+        for(const type of ["hda", "hdb"])
         {
-            local.hda = await open_virtual_disk(refs.hda.diskId);
+            if(refs[type] && refs[type].diskId)
+            {
+                local[type] = await open_virtual_disk(refs[type].diskId);
+            }
         }
         local_files.set(machine.id, local);
         return local;
@@ -737,6 +740,7 @@ export function init_manager(options)
         const imported = load_imported();
         const served_ids = new Set(catalogue.map(p => p["id"]));
         let last_id = null;
+        const messages = [];
         for(const original of profiles)
         {
             const p = clone(original);
@@ -754,16 +758,19 @@ export function init_manager(options)
             if(existing >= 0)
             {
                 imported[existing] = p;
-                toast(`Updated ${p["name"]}`, "ok");
+                messages.push(`Updated ${p["name"]}`);
             }
             else
             {
                 imported.push(p);
-                toast(`Loaded ${p["name"]}`, "ok");
+                messages.push(`Saved ${p["name"]}`);
             }
             last_id = p["id"];
         }
+        // save_imported now throws if localStorage rejects the write or cannot
+        // read back the exact profile list. Do not update the UI as if it worked.
         save_imported(imported);
+        for(const message of messages) toast(message, "ok");
         machines = rebuild(catalogue);
         selected = machines.find(m => m.id === last_id) || selected;
         render_list();
@@ -1482,6 +1489,97 @@ export function init_manager(options)
         template_dialog.showModal();
     }
 
+    // ---- manual VM persistence ----
+
+    async function save_manual_machine()
+    {
+        const button = $("manual_save_vm");
+        button.disabled = true;
+        button.textContent = "Saving…";
+        try
+        {
+            const id = "manual-" + Date.now().toString(36);
+            const selected_files = {};
+            const input_ids = {
+                cdrom: "cdrom_image", fda: "fda_image", fdb: "fdb_image",
+                hda: "hda_image", hdb: "hdb_image", bzimage: "bzimage",
+                initrd: "initrd", multiboot: "multiboot_image",
+            };
+            for(const [type, input_id] of Object.entries(input_ids))
+            {
+                const input = $(input_id);
+                const file = input && input.files && input.files[0];
+                if(file) selected_files[type] = file;
+            }
+            for(const type of ["fda", "fdb", "hda", "hdb"])
+            {
+                if(selected_files[type]) continue;
+                const empty_size = Number($(type + "_empty_size")?.value || 0);
+                if(empty_size > 0)
+                {
+                    const bytes = type === "hda" || type === "hdb" ?
+                        Math.max(1, Math.min(512, empty_size)) * 1024 * 1024 : empty_size;
+                    const extension = type === "fda" || type === "fdb" ? "img" : "img";
+                    selected_files[type] = new File([new Uint8Array(bytes)], "empty-" + type + "." + extension, {
+                        type: "application/octet-stream",
+                    });
+                }
+            }
+            if(!Object.keys(selected_files).length)
+            {
+                throw new Error("Attach at least one disk, CD, floppy, or boot image before saving this VM.");
+            }
+
+            const first_file = Object.values(selected_files)[0];
+            const guessed_name = first_file.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").trim();
+            const name = guessed_name || "Custom VM";
+            const profile = {
+                schema: PROFILE_SCHEMA,
+                id,
+                name,
+                os: { family: "Other", distro: "Custom", version: "Custom", arch: "x86", ui: "graphical" },
+                description: "Custom machine created in Checker’s VM.",
+                machine: {
+                    memory_mb: Math.max(16, Number($("memory_size").value) || 128),
+                    vram_mb: Math.max(1, Number($("vga_memory_size").value) || 8),
+                    acpi: $("acpi").checked,
+                    net_device_type: $("net_device_type").value || "ne2k",
+                    disable_audio: $("disable_audio").checked,
+                },
+                media: {},
+                checkerVM: { storage: "indexeddb-media-v1" },
+            };
+            const refs = read_local_media_refs();
+            refs[id] = {};
+            const local = {};
+            for(const [type, file] of Object.entries(selected_files))
+            {
+                const extension = (file.name.match(/\.([a-z0-9]+)$/i) || [null, "img"])[1].toLowerCase();
+                const url = "local-" + id + "-" + type + "." + extension;
+                profile.media[type] = { url, size: file.size, async: ["cdrom", "hda", "hdb"].includes(type) };
+                refs[id][type] = { mediaId: (await media_library.put(file, "manual-" + type)).id };
+                local[type] = file;
+            }
+            const errors = validate_profile(profile);
+            if(errors.length) throw new Error(errors.join("; "));
+            write_local_media_refs(refs);
+            import_profiles([profile]);
+            local_files.set(id, local);
+            refresh(true);
+            $("manual_dialog").close();
+            toast("Saved " + name + " to the VM list. Its attached media is stored in this browser.", "ok");
+        }
+        catch(error)
+        {
+            toast("Could not save this VM: " + error.message, "error");
+        }
+        finally
+        {
+            button.disabled = false;
+            button.textContent = "Save to VM List";
+        }
+    }
+
     // ---- toolbar and keyboard ----
 
     $("tb_import").onclick = open_import;
@@ -1492,6 +1590,11 @@ export function init_manager(options)
     template_button.onclick = open_templates;
     $("tb_manual").onclick = () => $("manual_dialog").showModal();
     $("manual_cancel").onclick = () => $("manual_dialog").close();
+    const manual_save_button = el("button", "ghost", "Save to VM List");
+    manual_save_button.id = "manual_save_vm";
+    manual_save_button.type = "button";
+    manual_save_button.onclick = save_manual_machine;
+    $("start_emulation").parentNode.insertBefore(manual_save_button, $("start_emulation"));
     $("tb_start").onclick = () => start(selected);
     $("tb_settings").onclick = () => open_settings(selected);
     $("tb_export").onclick = () => selected && export_machine(selected);
