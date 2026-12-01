@@ -1577,7 +1577,11 @@ function init_ui(profile, settings, emulator)
             // Pause guest execution so the snapshot is taken from a stable point
             // and cannot race ongoing device activity.
             if(was_running) await emulator.stop();
-            const result = await emulator.save_state();
+            const result = await emulator.save_state(progress =>
+            {
+                const percent = Math.max(0, Math.min(100, Math.round(progress * 100)));
+                button.textContent = "Saving… " + percent + "%";
+            });
             if(!result || !result.byteLength)
             {
                 throw new Error("The emulator returned an empty snapshot.");

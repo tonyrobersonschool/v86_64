@@ -241,10 +241,10 @@ else
     v86.prototype.unregister_yield = function() {};
 }
 
-v86.prototype.save_state = function()
+v86.prototype.save_state = function(on_progress)
 {
     // TODO: Should be implemented here, not on cpu
-    return save_state(this.cpu);
+    return save_state(this.cpu, on_progress);
 };
 
 v86.prototype.restore_state = function(state)

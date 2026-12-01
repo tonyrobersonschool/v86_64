@@ -129,7 +129,11 @@ function restore_buffers(obj, buffers)
 }
 
 /* @param {CPU} cpu */
-export function save_state(cpu)
+const SAVE_COPY_CHUNK_SIZE = 4 * 1024 * 1024;
+
+/* @param {CPU} cpu */
+/* @param {function(number):void=} on_progress */
+export async function save_state(cpu, on_progress)
 {
     var saved_buffers = [];
     var state = save_object(cpu, saved_buffers);
@@ -183,12 +187,33 @@ export function save_state(cpu)
     header_block[STATE_INDEX_TOTAL_LEN] = total_size;
     header_block[STATE_INDEX_INFO_LEN] = info_block.length;
 
+    // Copy guest memory into the snapshot in bounded pieces. The output buffer
+    // still has to be contiguous for the existing state-file format, but yielding
+    // between pieces lets the browser paint progress and respond to cancellation.
+    let copied_bytes = 0;
+    let next_yield_at = SAVE_COPY_CHUNK_SIZE;
+    if(on_progress) on_progress(0);
+
     for(var i = 0; i < saved_buffers.length; i++)
     {
         var buffer = saved_buffers[i];
         dbg_assert(buffer.constructor === Uint8Array);
-        buffer_block.set(buffer, buffer_infos[i].offset);
+        const destination = buffer_infos[i].offset;
+        for(let offset = 0; offset < buffer.byteLength; offset += SAVE_COPY_CHUNK_SIZE)
+        {
+            const end = Math.min(offset + SAVE_COPY_CHUNK_SIZE, buffer.byteLength);
+            buffer_block.set(buffer.subarray(offset, end), destination + offset);
+            copied_bytes += end - offset;
+            if(on_progress) on_progress(total_buffer_size ? copied_bytes / total_buffer_size : 1);
+            if(copied_bytes >= next_yield_at && copied_bytes < total_buffer_size)
+            {
+                await new Promise(resolve => setTimeout(resolve, 0));
+                next_yield_at = copied_bytes + SAVE_COPY_CHUNK_SIZE;
+            }
+        }
     }
+
+    if(on_progress) on_progress(1);
 
     dbg_log("State: json size " + (info_block.byteLength >> 10) + "k");
     dbg_log("State: Total buffers size " + (buffer_block.byteLength >> 10) + "k");

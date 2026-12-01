@@ -979,10 +979,10 @@ V86.prototype.restore_state = async function(state)
  *
  * @return {Promise<ArrayBuffer>}
  */
-V86.prototype.save_state = async function()
+V86.prototype.save_state = async function(on_progress)
 {
-    dbg_assert(arguments.length === 0);
-    return this.v86.save_state();
+    dbg_assert(arguments.length <= 1);
+    return this.v86.save_state(on_progress);
 };
 
 /**
