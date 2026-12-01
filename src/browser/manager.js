@@ -152,11 +152,37 @@ export function init_manager(options)
     }
 
     // Template media URLs are identifiers for browser-local IndexedDB records,
-    // not files hosted under the site's images/ directory.
+    // not files hosted under the site's images/ directory. Older imported profiles
+    // can keep the ID embedded in their local-* media URL after the profile ID changes.
+    function local_media_refs_for(machine)
+    {
+        const all_refs = read_local_media_refs();
+        const ids = [machine.id];
+        for(const item of profile_media(machine.raw, image_base))
+        {
+            if(!is_local_media_url(item.url)) continue;
+            let name = file_name_of(item.url).replace(/^local-/, "");
+            if(item.type === "hda" || item.type === "hdb")
+            {
+                name = name.replace(/-disk\\.(?:img|ima|raw)$/i, "");
+            }
+            else
+            {
+                name = name.replace(/\\.[^.]+$/, "");
+            }
+            if(name && !ids.includes(name)) ids.push(name);
+        }
+        const merged = {};
+        for(const id of ids.slice().reverse())
+        {
+            if(all_refs[id]) Object.assign(merged, all_refs[id]);
+        }
+        return merged;
+    }
+
     function has_saved_local_media(machine, type)
     {
-        const refs = read_local_media_refs()[machine.id] || {};
-        const ref = refs[type];
+        const ref = local_media_refs_for(machine)[type];
         return !!(ref && (ref.mediaId || ref.diskId));
     }
 
@@ -186,7 +212,7 @@ export function init_manager(options)
     async function restore_local_files(machine)
     {
         if(local_files.has(machine.id)) return local_files.get(machine.id);
-        const refs = read_local_media_refs()[machine.id] || {};
+        const refs = local_media_refs_for(machine);
         const local = {};
         for(const type of ["cdrom", "fda", "fdb"])
         {
