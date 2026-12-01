@@ -15,6 +15,8 @@ const DISK_STORE = "disks";
 const CHUNK_STORE = "diskChunks";
 const CHUNK_SIZE = 1024 * 1024;
 const MIN_BLOCK_SIZE = 256;
+// Keep browser memory bounded while the guest scans or reads large virtual disks.
+const MAX_CACHED_CHUNKS = 32;
 
 function request_to_promise(request) {
     return new Promise((resolve, reject) => {
@@ -144,14 +146,28 @@ export class PersistentDiskBuffer {
         this.onload?.({ buffer: undefined });
     }
 
+    cacheChunk(index, bytes) {
+        // Refresh insertion order so frequently used chunks behave like an LRU cache.
+        this.cache.delete(index);
+        this.cache.set(index, bytes);
+        while(this.cache.size > MAX_CACHED_CHUNKS) {
+            this.cache.delete(this.cache.keys().next().value);
+        }
+        return bytes;
+    }
+
     async readChunk(index) {
-        if(this.cache.has(index)) return this.cache.get(index);
+        if(this.cache.has(index)) {
+            const cached = this.cache.get(index);
+            this.cache.delete(index);
+            this.cache.set(index, cached);
+            return cached;
+        }
         const db = await open_database();
         const tx = db.transaction(CHUNK_STORE, "readonly");
         const record = await request_to_promise(tx.objectStore(CHUNK_STORE).get(this.id + ":" + index));
         const bytes = record ? new Uint8Array(record.data) : new Uint8Array(CHUNK_SIZE);
-        this.cache.set(index, bytes);
-        return bytes;
+        return this.cacheChunk(index, bytes);
     }
 
     get(start, len, callback) {
@@ -201,7 +217,7 @@ export class PersistentDiskBuffer {
                     data: chunk.buffer,
                 });
                 await transaction_done(tx);
-                this.cache.set(index, chunk);
+                this.cacheChunk(index, chunk);
                 consumed += count;
             }
             callback?.();
