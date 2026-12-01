@@ -46,6 +46,10 @@ export function assert_no_local_media_urls(settings)
 
 export async function restore_local_media(settings)
 {
+    const has_local_media = MEDIA_TYPES.some(type =>
+        settings[type] && typeof settings[type].url === "string" && local_media_id(settings[type].url, type));
+    if(!has_local_media) return settings;
+
     let refs = {};
     try
     {
