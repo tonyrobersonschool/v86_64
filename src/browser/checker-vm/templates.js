@@ -36,6 +36,7 @@ export const CHECKER_VM_TEMPLATES = [
         suggestedDiskGiB: 2,
         media: ["floppy", "iso"],
         status: "untested",
+        notes: "ACPI is disabled in the generated profile as a conservative legacy-compatibility setting. This template remains untested.",
     },
     {
         id: "windows-98",

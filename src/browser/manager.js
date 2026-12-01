@@ -5,7 +5,7 @@
 // inserted into the page as text.
 
 import { download } from "../lib.js";
-import { CHECKER_VM_TEMPLATES, MediaLibrary, create_virtual_disk, open_virtual_disk } from "./checker-vm/index.js";
+import { CHECKER_VM_TEMPLATES, MediaLibrary, create_virtual_disk, open_virtual_disk, delete_virtual_disk } from "./checker-vm/index.js";
 import {
     PROFILE_SCHEMA, load_catalogue, load_imported, save_imported, load_overrides, save_overrides,
     parse_profile_text, validate_profile, normalize_profile, profile_media, probe_url, media_label,
@@ -1457,24 +1457,64 @@ export function init_manager(options)
                 }
                 create.disabled = true;
                 create.textContent = "Creating…";
+                let disk = null;
+                const created_media_ids = [];
+                let profile_saved = false;
                 try
                 {
-                    const disk = await create_virtual_disk({ name: template.name + " virtual disk", size_gib: disk_size });
+                    disk = await create_virtual_disk({ name: template.name + " virtual disk", size_gib: disk_size });
                     local.hda = await open_virtual_disk(disk.id);
                     const refs = read_local_media_refs();
                     refs[id] = refs[id] || {};
-                    if(iso) refs[id].cdrom = { mediaId: (await media_library.put(iso, "installer-iso")).id };
-                    if(floppy) refs[id].fda = { mediaId: (await media_library.put(floppy, "installer-floppy")).id };
+                    if(iso)
+                    {
+                        const record = await media_library.put(iso, "installer-iso");
+                        created_media_ids.push(record.id);
+                        refs[id].cdrom = { mediaId: record.id };
+                    }
+                    if(floppy)
+                    {
+                        const record = await media_library.put(floppy, "installer-floppy");
+                        created_media_ids.push(record.id);
+                        refs[id].fda = { mediaId: record.id };
+                    }
                     refs[id].hda = { diskId: disk.id };
                     write_local_media_refs(refs);
                     local_files.set(id, local);
                     import_profiles([profile]);
+                    profile_saved = true;
                     template_dialog.close();
                     toast("Created " + template.name + " with a " + disk_size + " GiB persistent virtual disk.", "ok");
                 }
                 catch(error)
                 {
-                    status.textContent = "Storage creation failed: " + error.message;
+                    // If profile persistence fails, remove the partially-created storage
+                    // records so the user is not left with a ghost disk or media reference.
+                    if(!profile_saved)
+                    {
+                        local_files.delete(id);
+                        try
+                        {
+                            const refs = read_local_media_refs();
+                            delete refs[id];
+                            write_local_media_refs(refs);
+                        }
+                        catch(cleanup_error)
+                        {
+                            console.warn("Could not roll back VM media references:", cleanup_error);
+                        }
+                        for(const media_id of created_media_ids)
+                        {
+                            try { await media_library.remove(media_id); }
+                            catch(cleanup_error) { console.warn("Could not remove orphaned VM media:", cleanup_error); }
+                        }
+                        if(disk)
+                        {
+                            try { await delete_virtual_disk(disk.id); }
+                            catch(cleanup_error) { console.warn("Could not remove orphaned virtual disk:", cleanup_error); }
+                        }
+                    }
+                    status.textContent = "VM was not added to the list: " + error.message;
                     status.className = "hint hint-error";
                     create.disabled = false;
                     create.textContent = "Create VM";
@@ -1494,11 +1534,15 @@ export function init_manager(options)
     async function save_manual_machine()
     {
         const button = $("manual_save_vm");
+        const created_media_ids = [];
+        let vm_id = null;
+        let profile_saved = false;
         button.disabled = true;
         button.textContent = "Saving…";
         try
         {
             const id = "manual-" + Date.now().toString(36);
+            vm_id = id;
             const selected_files = {};
             const input_ids = {
                 cdrom: "cdrom_image", fda: "fda_image", fdb: "fdb_image",
@@ -1557,13 +1601,16 @@ export function init_manager(options)
                 const extension = (file.name.match(/\.([a-z0-9]+)$/i) || [null, "img"])[1].toLowerCase();
                 const url = "local-" + id + "-" + type + "." + extension;
                 profile.media[type] = { url, size: file.size, async: ["cdrom", "hda", "hdb"].includes(type) };
-                refs[id][type] = { mediaId: (await media_library.put(file, "manual-" + type)).id };
+                const record = await media_library.put(file, "manual-" + type);
+                created_media_ids.push(record.id);
+                refs[id][type] = { mediaId: record.id };
                 local[type] = file;
             }
             const errors = validate_profile(profile);
             if(errors.length) throw new Error(errors.join("; "));
             write_local_media_refs(refs);
             import_profiles([profile]);
+            profile_saved = true;
             local_files.set(id, local);
             refresh(true);
             $("manual_dialog").close();
@@ -1571,6 +1618,25 @@ export function init_manager(options)
         }
         catch(error)
         {
+            if(!profile_saved && vm_id)
+            {
+                local_files.delete(vm_id);
+                try
+                {
+                    const refs = read_local_media_refs();
+                    delete refs[vm_id];
+                    write_local_media_refs(refs);
+                }
+                catch(cleanup_error)
+                {
+                    console.warn("Could not roll back manual VM media references:", cleanup_error);
+                }
+                for(const media_id of created_media_ids)
+                {
+                    try { await media_library.remove(media_id); }
+                    catch(cleanup_error) { console.warn("Could not remove orphaned manual VM media:", cleanup_error); }
+                }
+            }
             toast("Could not save this VM: " + error.message, "error");
         }
         finally
