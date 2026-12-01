@@ -189,13 +189,36 @@ export class PersistentDiskBuffer {
         }
         this.write_queue.then(async () => {
             if(this.failed_error) throw this.failed_error;
+            const first = Math.floor(start / CHUNK_SIZE);
+            const last = Math.floor((start + len - 1) / CHUNK_SIZE);
+            const indexes = [];
+            for(let index = first; index <= last; index++) indexes.push(index);
+
+            // Fetch all cache misses in one readonly transaction instead of
+            // opening a separate IndexedDB transaction for every 1 MiB chunk.
+            const missing = indexes.filter(index => !this.cache.has(index));
+            if(missing.length) {
+                const db = await open_database();
+                const tx = db.transaction(CHUNK_STORE, "readonly");
+                const done = transaction_done(tx);
+                const store = tx.objectStore(CHUNK_STORE);
+                const records = await Promise.all(missing.map(index =>
+                    request_to_promise(store.get(this.id + ":" + index))
+                ));
+                await done;
+                records.forEach((record, i) => {
+                    const bytes = record ? new Uint8Array(record.data) : new Uint8Array(CHUNK_SIZE);
+                    this.cacheChunk(missing[i], bytes);
+                });
+            }
+
             const result = new Uint8Array(len);
             let copied = 0;
             while(copied < len) {
                 const absolute = start + copied;
                 const index = Math.floor(absolute / CHUNK_SIZE);
                 const within = absolute % CHUNK_SIZE;
-                const chunk = await this.readChunk(index);
+                const chunk = this.cache.get(index);
                 const count = Math.min(len - copied, CHUNK_SIZE - within);
                 result.set(chunk.subarray(within, within + count), copied);
                 copied += count;
@@ -217,25 +240,38 @@ export class PersistentDiskBuffer {
         const write = this.write_queue.then(async () => {
             if(this.failed_error) throw this.failed_error;
             const db = await open_database();
+            const first = Math.floor(start / CHUNK_SIZE);
+            const last = Math.floor((start + copy.byteLength - 1) / CHUNK_SIZE);
+            const indexes = [];
+            for(let index = first; index <= last; index++) indexes.push(index);
+
+            // Read-modify-write every touched chunk in one transaction. This
+            // avoids one commit per MiB for large guest writes.
+            const tx = db.transaction(CHUNK_STORE, "readwrite");
+            const done = transaction_done(tx);
+            const store = tx.objectStore(CHUNK_STORE);
+            const records = await Promise.all(indexes.map(index =>
+                request_to_promise(store.get(this.id + ":" + index))
+            ));
+            const chunks = records.map((record, i) =>
+                record ? new Uint8Array(record.data) : new Uint8Array(CHUNK_SIZE)
+            );
             let consumed = 0;
-            while(consumed < copy.byteLength) {
+            for(let i = 0; i < indexes.length; i++) {
                 const absolute = start + consumed;
-                const index = Math.floor(absolute / CHUNK_SIZE);
                 const within = absolute % CHUNK_SIZE;
-                const chunk = (await this.readChunk(index)).slice();
                 const count = Math.min(copy.byteLength - consumed, CHUNK_SIZE - within);
-                chunk.set(copy.subarray(consumed, consumed + count), within);
-                const tx = db.transaction(CHUNK_STORE, "readwrite");
-                tx.objectStore(CHUNK_STORE).put({
-                    key: this.id + ":" + index,
-                    diskId: this.id,
-                    index,
-                    data: chunk.buffer,
-                });
-                await transaction_done(tx);
-                this.cacheChunk(index, chunk);
+                chunks[i].set(copy.subarray(consumed, consumed + count), within);
                 consumed += count;
+                store.put({
+                    key: this.id + ":" + indexes[i],
+                    diskId: this.id,
+                    index: indexes[i],
+                    data: chunks[i].buffer,
+                });
             }
+            await done;
+            chunks.forEach((chunk, i) => this.cacheChunk(indexes[i], chunk));
             callback?.(null);
         });
         // Complete the device callback with an error instead of leaving the IDE
