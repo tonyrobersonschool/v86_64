@@ -1209,7 +1209,7 @@ export function init_manager(options)
         editing = machine;
         working = clone(machine.raw);
         settings_tab = "general";
-        $(\"settings_title\").textContent = \"Edit VM — \" + machine.raw[\"name\"];
+        $("settings_title").textContent = "Edit VM — " + machine.raw["name"];
         $("set_revert").hidden = !machine.edited;
         form_from_working();
         show_settings_tab("general");
