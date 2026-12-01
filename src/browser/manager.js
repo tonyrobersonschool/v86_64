@@ -160,6 +160,29 @@ export function init_manager(options)
         return !!(ref && (ref.mediaId || ref.diskId));
     }
 
+    // "local-*" URLs are storage identifiers, never site-relative HTTP files.
+    function is_local_media_url(url)
+    {
+        return typeof url === "string" && url.startsWith("local-");
+    }
+
+    function move_local_media_identity(from, to)
+    {
+        if(from === to) return;
+        const refs = read_local_media_refs();
+        if(refs[from])
+        {
+            refs[to] = Object.assign({}, refs[to] || {}, refs[from]);
+            delete refs[from];
+            write_local_media_refs(refs);
+        }
+        if(local_files.has(from))
+        {
+            local_files.set(to, local_files.get(from));
+            local_files.delete(from);
+        }
+    }
+
     async function restore_local_files(machine)
     {
         if(local_files.has(machine.id)) return local_files.get(machine.id);
@@ -261,6 +284,11 @@ export function init_manager(options)
         for(const m of media_of(machine))
         {
             if(local[m.type] || has_saved_local_media(machine, m.type)) continue;
+            if(is_local_media_url(m.url))
+            {
+                state = "missing";
+                continue;
+            }
             const result = machine.probes && machine.probes[m.url];
             if(!result) return "probing";
             if(!result.ok) state = "missing";
@@ -275,7 +303,7 @@ export function init_manager(options)
             const probes = machine.probes = machine.probes || {};
             for(const m of media_of(machine))
             {
-                if(has_saved_local_media(machine, m.type)) continue;
+                if(has_saved_local_media(machine, m.type) || is_local_media_url(m.url)) continue;
                 if(probes[m.url]) continue;
                 probe(m.url).then(result =>
                 {
@@ -676,9 +704,13 @@ export function init_manager(options)
             const p = clone(original);
             if(served_ids.has(p["id"]))
             {
+                const original_id = p["id"];
                 let n = 2;
                 while(served_ids.has(`${p["id"]}-${n}`) || imported.some(q => q["id"] === `${p["id"]}-${n}`)) n++;
                 p["id"] = `${p["id"]}-${n}`;
+                // Template storage was created under the original ID. Keep the
+                // IndexedDB references and in-memory files attached after renaming.
+                move_local_media_identity(original_id, p["id"]);
             }
             const existing = imported.findIndex(q => q["id"] === p["id"]);
             if(existing >= 0)
@@ -1352,7 +1384,8 @@ export function init_manager(options)
                         memory_mb: template.suggestedMemoryMiB,
                         vram_mb: 8,
                         acpi: template.family === "windows",
-                        boot_order: iso ? "cd,fd,hd" : "fd,cd,hd",
+                        boot_order: floppy ? (iso ? "cd,fd,hd" : "fd,cd,hd") : (iso ? "cd,hd" : "hd"),
+                        floppy_drives: !!floppy,
                         net_device_type: "ne2k",
                     },
                     media: {},
