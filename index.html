@@ -1,9 +1,9 @@
 <!doctype html>
 <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
 
-<title>v86_64</title>
+<title>Checker’s VM</title>
 <meta name="viewport" content="width=device-width,minimum-scale=1.0,maximum-scale=1.0,user-scalable=no,interactive-widget=resizes-content">
-<meta name="description" content="Run 64-bit Linux distributions in your browser">
+<meta name="description" content="Create, configure, and run virtual machines in Checker’s VM">
 <meta name="color-scheme" content="dark">
 
 <link rel="manifest" href="manifest.json">
@@ -21,11 +21,11 @@
             <header class="mgr-titlebar">
                 <div class="brand">
                     <span class="brand-glyph">&#x259A;</span>
-                    <span class="glow">v86_64</span>
-                    <span class="dim">// virtual machine manager</span>
+                    <span class="glow">Checker’s VM</span>
+                    <span class="dim">Virtual machine library</span>
                 </div>
                 <div class="mgr-prompt">
-                    <span class="dim">root@v86:~#</span> <span id="mgr_clock"></span><span class="blinking-cursor">&nbsp;</span>
+                    <span class="dim">Your computers</span> <span id="mgr_clock"></span>
                 </div>
             </header>
 
@@ -66,12 +66,12 @@
             <div class="mgr-body">
                 <aside class="mgr-sidebar">
                     <div class="side-head">
-                        <span>MACHINES <span id="mgr_count" class="dim"></span></span>
+                        <span>Virtual machines <span id="mgr_count" class="dim"></span></span>
                     </div>
                     <ul id="vm_list" role="listbox" aria-label="Machines"></ul>
                     <div class="drop-hint">
-                        drop <b>*.json</b> to load a machine<br>
-                        drop an <b>.iso</b> to attach it
+                        Drop a profile to import it<br>
+                        or an ISO to attach it
                     </div>
                 </aside>
                 <main id="vm_details" class="mgr-details"></main>
@@ -100,7 +100,7 @@
         </div>
 
         <dialog id="import_dialog" class="win">
-            <div class="win-title">&#x259A; Import machine</div>
+            <div class="win-title">Import a virtual machine</div>
             <div class="win-tabs">
                 <button class="win-tab" data-tab="file">File</button>
                 <button class="win-tab" data-tab="url">URL</button>
