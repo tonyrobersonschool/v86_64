@@ -445,7 +445,10 @@ export function init_manager(options)
         pills.appendChild(el("span", "pill pill-" + state, state_text));
         pills.appendChild(el("span", "pill", machine.source === "served" ? "SERVED" : "IMPORTED"));
         if(machine.edited) pills.appendChild(el("span", "pill pill-warn", "EDITED"));
-        if(Object.keys(local).length) pills.appendChild(el("span", "pill pill-info", "LOCAL IMAGE"));
+        if(Object.keys(local).length || media.some(item => has_saved_local_media(machine, item.type)))
+        {
+            pills.appendChild(el("span", "pill pill-info", "LOCAL MEDIA"));
+        }
         if(mem > MAX_LOW_MEMORY_MB) pills.appendChild(el("span", "pill" + (has_mem64 ? "" : " pill-missing"), "MEM64"));
         title.appendChild(pills);
         header.appendChild(title);
@@ -467,7 +470,8 @@ export function init_manager(options)
         for(const item of media)
         {
             const result = machine.probes && machine.probes[item.url];
-            const status = local[item.type] ? "LOCAL" : !result ? "...." : result.ok ? "ONLINE" : "MISSING";
+            const status = local[item.type] || has_saved_local_media(machine, item.type) ?
+                "LOCAL" : !result ? "...." : result.ok ? "ONLINE" : "MISSING";
             lines.push(["  ", `${item.type.padEnd(7)} ${file_name_of(item.url)} [${status}]`]);
         }
         lines.push(["$ ", ""]);
@@ -515,10 +519,12 @@ export function init_manager(options)
         {
             const value = el("span", "media-value");
             const file = local[item.type];
-            if(file)
+            if(file || has_saved_local_media(machine, item.type))
             {
-                value.appendChild(el("span", "media-name", file.name));
-                value.appendChild(el("span", "media-meta", ` ${format_bytes(file.size)} · local file`));
+                value.appendChild(el("span", "media-name", file ? file.name : file_name_of(item.url)));
+                value.appendChild(el("span", "media-meta", file ?
+                    ` ${format_bytes(file.size)} · local file` : " · saved in browser storage"));
+                value.appendChild(el("span", "media-status media-status-ok", " [saved locally]"));
             }
             else
             {
