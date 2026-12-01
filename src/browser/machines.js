@@ -366,8 +366,10 @@ export function catalogue_urls()
 {
     const meta = document.querySelector("meta[name=v86-catalogue]");
     const content = (meta && meta.getAttribute("content") || "").trim();
-    const urls = content ? content.split(/\s+/) : [MANIFEST_URL];
-    return urls.map(url => new URL(url, location.href).href);
+    // Always retain the same-origin catalogue as a fallback. The optional
+    // remote catalogue may be unavailable or reject this site's CORS origin.
+    const urls = (content ? content.split(/\s+/) : []).concat(MANIFEST_URL);
+    return Array.from(new Set(urls.map(url => new URL(url, location.href).href)));
 }
 
 /**
