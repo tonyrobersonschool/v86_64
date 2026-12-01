@@ -230,7 +230,13 @@ export function init_manager(options)
         {
             if(refs[type] && refs[type].diskId)
             {
-                local[type] = await open_virtual_disk(refs[type].diskId);
+                const disk = await open_virtual_disk(refs[type].diskId);
+                disk.onerror = (error, operation) => toast(
+                    "Virtual disk " + operation + " failed. Stop this VM before continuing; the disk operation was not confirmed as successful. " +
+                    (error && error.message ? error.message : String(error)),
+                    "error"
+                );
+                local[type] = disk;
             }
         }
         local_files.set(machine.id, local);
@@ -258,14 +264,31 @@ export function init_manager(options)
         $("mgr_status").textContent = text;
     }
 
+    function read_hidden_served()
+    {
+        try
+        {
+            const value = JSON.parse(globalThis.localStorage.getItem("checkers-vm.hidden-served.v1") || "[]");
+            return Array.isArray(value) ? value.filter(id => typeof id === "string") : [];
+        }
+        catch(e) { return []; }
+    }
+
+    function write_hidden_served(ids)
+    {
+        globalThis.localStorage.setItem("checkers-vm.hidden-served.v1", JSON.stringify(ids));
+    }
+
     function rebuild(catalogue_profiles)
     {
         const overrides = load_overrides();
+        const hidden = new Set(read_hidden_served());
         const served_ids = new Set();
         const result = [];
         for(const p of catalogue_profiles)
         {
             served_ids.add(p["id"]);
+            if(hidden.has(p["id"])) continue;
             const override = overrides[p["id"]];
             const edited = !!override && !validate_profile(override).length;
             result.push({ id: p["id"], raw: edited ? override : p, served: p, source: "served", edited });
@@ -367,8 +390,7 @@ export function init_manager(options)
             if(machine_state(machine) === "ok") online++;
         }
         $("mgr_count").textContent = `[${machines.length}]`;
-        set_status(`${online}/${machines.length} machines ready  ::  images ${image_base}  ::  ` +
-            `mem64 ${has_mem64 ? "available" : "unavailable"}  ::  ${navigator.hardwareConcurrency || "?"} host threads`);
+        set_status(`${online} of ${machines.length} computers ready`);
     }
 
     // ---- list ----
@@ -442,9 +464,8 @@ export function init_manager(options)
         $("tb_start").disabled = !has;
         $("tb_settings").disabled = !has;
         $("tb_export").disabled = !has;
-        $("tb_remove").disabled = !has || selected.source !== "imported";
-        $("tb_remove").title = has && selected.source !== "imported" ?
-            "Served machines can't be removed (edits can be reverted in Settings)" : "Remove imported machine";
+        $("tb_remove").disabled = !has;
+        $("tb_remove").title = has ? "Remove this computer from the list" : "Select a computer first";
     }
 
     // ---- details ----
@@ -477,7 +498,7 @@ export function init_manager(options)
         {
             const empty = el("div", "details-empty");
             empty.appendChild(el("pre", "ascii-logo", ASCII_LOGO));
-            empty.appendChild(el("p", "", "No machine selected. Import a machine profile (*.json) to get started."));
+            empty.appendChild(el("p", "", "Choose a computer to see its details, or use Add VM to create one."));
             details.appendChild(empty);
             return;
         }
@@ -722,15 +743,33 @@ export function init_manager(options)
 
     function remove_machine(machine)
     {
-        if(!machine || machine.source !== "imported") return;
-        if(!window.confirm(`Remove "${machine.raw["name"]}"? The profile is deleted from this browser.`)) return;
-        save_imported(load_imported().filter(p => p["id"] !== machine.id));
-        local_files.delete(machine.id);
+        if(!machine) return;
+        const scope = machine.source === "served" ?
+            "This hides the built-in entry on this browser only. Its shared profile and disk files are kept." :
+            "This removes the saved profile from this browser. Its stored disk files are kept separately.";
+        if(!window.confirm("Remove " + JSON.stringify(machine.raw["name"]) + "?\n\n" + scope)) return;
+        if(machine.source === "served")
+        {
+            const hidden = new Set(read_hidden_served());
+            hidden.add(machine.id);
+            try
+            {
+                write_hidden_served(Array.from(hidden));
+                const overrides = load_overrides();
+                delete overrides[machine.id];
+                save_overrides(overrides);
+            }
+            catch(error) { toast("Could not hide this computer: " + error.message, "error"); return; }
+        }
+        else
+        {
+            save_imported(load_imported().filter(p => p["id"] !== machine.id));
+            local_files.delete(machine.id);
+        }
         selected = null;
-        toast(`Removed ${machine.raw["name"]}`);
+        toast("Removed " + machine.raw["name"]);
         refresh(false);
     }
-
     /**
      * Add profiles (already validated) to the imported list
      * @param {!Array<!Object>} profiles
@@ -1170,7 +1209,7 @@ export function init_manager(options)
         editing = machine;
         working = clone(machine.raw);
         settings_tab = "general";
-        $("settings_title").textContent = machine.raw["name"] + " - Settings";
+        $("settings_title").textContent = "Edit VM — " + machine.raw["name"];
         $("set_revert").hidden = !machine.edited;
         form_from_working();
         show_settings_tab("general");
@@ -1439,15 +1478,15 @@ export function init_manager(options)
                 const local = {};
                 if(iso)
                 {
-                    Object.defineProperty(profile["media"], "cdrom", { value: { url: "local-" + id + ".iso", async: true }, enumerable: true, configurable: true, writable: true });
+                    profile["media"]["cdrom"] = { url: "local-" + id + ".iso", async: true };
                     local.cdrom = iso;
                 }
                 if(floppy)
                 {
-                    Object.defineProperty(profile["media"], "fda", { value: { url: "local-" + id + ".img" }, enumerable: true, configurable: true, writable: true });
+                    profile["media"]["fda"] = { url: "local-" + id + ".img" };
                     local.fda = floppy;
                 }
-                Object.defineProperty(profile["media"], "hda", { value: { url: "local-" + id + "-disk.img", size: disk_size * 1024 * 1024 * 1024, async: true }, enumerable: true, configurable: true, writable: true });
+                profile["media"]["hda"] = { url: "local-" + id + "-disk.img", size: disk_size * 1024 * 1024 * 1024, async: true };
                 const errors = validate_profile(profile);
                 if(errors.length)
                 {
@@ -1461,6 +1500,11 @@ export function init_manager(options)
                 {
                     const disk = await create_virtual_disk({ name: template.name + " virtual disk", size_gib: disk_size });
                     local.hda = await open_virtual_disk(disk.id);
+                    local.hda.onerror = (error, operation) => toast(
+                        "Virtual disk " + operation + " failed. Stop this VM before continuing; the disk operation was not confirmed as successful. " +
+                        (error && error.message ? error.message : String(error)),
+                        "error"
+                    );
                     const refs = read_local_media_refs();
                     refs[id] = refs[id] || {};
                     if(iso) refs[id].cdrom = { mediaId: (await media_library.put(iso, "installer-iso")).id };
@@ -1583,11 +1627,16 @@ export function init_manager(options)
     // ---- toolbar and keyboard ----
 
     $("tb_import").onclick = open_import;
-    const template_button = el("button", "tb", "Templates");
+    const template_button = el("button", "tb", "Add VM");
     template_button.type = "button";
-    template_button.title = "Browse Checker’s VM operating-system templates";
+    template_button.title = "Add a computer from a ready-made template";
     $("tb_manual").parentNode.insertBefore(template_button, $("tb_manual"));
     template_button.onclick = open_templates;
+    const restore_button = el("button", "tb", "Restore built-in VMs");
+    restore_button.type = "button";
+    restore_button.title = "Show built-in computers that were hidden from this browser";
+    restore_button.onclick = () => { write_hidden_served([]); toast("Built-in computers restored", "ok"); refresh(true); };
+    template_button.parentNode.insertBefore(restore_button, template_button.nextSibling);
     $("tb_manual").onclick = () => $("manual_dialog").showModal();
     $("manual_cancel").onclick = () => $("manual_dialog").close();
     const manual_save_button = el("button", "ghost", "Save to VM List");
@@ -1596,6 +1645,7 @@ export function init_manager(options)
     manual_save_button.onclick = save_manual_machine;
     $("start_emulation").parentNode.insertBefore(manual_save_button, $("start_emulation"));
     $("tb_start").onclick = () => start(selected);
+    $("tb_classic_mac").onclick = () => { window.location.href = "classic-mac-boot-test.html"; };
     $("tb_settings").onclick = () => open_settings(selected);
     $("tb_export").onclick = () => selected && export_machine(selected);
     $("tb_remove").onclick = () => remove_machine(selected);
@@ -1659,7 +1709,7 @@ export function init_manager(options)
     tick();
     setInterval(tick, 1000);
 
-    set_status("loading machine catalogue...");
+    set_status("Getting your computers ready…");
     render_details();
 
     return load_catalogue(query_args.get("cdn")).then(result =>
