@@ -170,10 +170,11 @@ export function init_manager(options)
             if(refs[type] && refs[type].mediaId)
             {
                 const record = await media_library.get(refs[type].mediaId);
-                if(record && record.blob)
+                if(!record || !record.blob)
                 {
-                    local[type] = new File([record.blob], record.name, { type: record.type });
+                    throw new Error("Saved " + media_label(type) + " could not be found in browser storage. The VM was not started with a remote placeholder.");
                 }
+                local[type] = new File([record.blob], record.name, { type: record.type });
             }
         }
         if(refs.hda && refs.hda.diskId)
@@ -622,8 +623,12 @@ export function init_manager(options)
                 case "hda": profile.hda = image; break;
                 case "hdb": profile.hdb = image; break;
                 case "fda": profile.fda = image; break;
+                case "fdb": profile.fdb = image; break;
+                case "hdb": profile.hdb = image; break;
                 case "bzimage": profile.bzimage = image; break;
                 case "initrd": profile.initrd = image; break;
+                case "multiboot": profile.multiboot = image; break;
+                case "state": profile.state = image; break;
             }
         }
 
