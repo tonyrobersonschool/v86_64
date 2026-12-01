@@ -230,7 +230,13 @@ export function init_manager(options)
         {
             if(refs[type] && refs[type].diskId)
             {
-                local[type] = await open_virtual_disk(refs[type].diskId);
+                const disk = await open_virtual_disk(refs[type].diskId);
+                disk.onerror = (error, operation) => toast(
+                    "Virtual disk " + operation + " failed. Stop this VM before continuing; the disk operation was not confirmed as successful. " +
+                    (error && error.message ? error.message : String(error)),
+                    "error"
+                );
+                local[type] = disk;
             }
         }
         local_files.set(machine.id, local);
@@ -1203,7 +1209,7 @@ export function init_manager(options)
         editing = machine;
         working = clone(machine.raw);
         settings_tab = "general";
-        $("settings_title").textContent = machine.raw["name"] + " - Settings";
+        $(\"settings_title\").textContent = \"Edit VM — \" + machine.raw[\"name\"];
         $("set_revert").hidden = !machine.edited;
         form_from_working();
         show_settings_tab("general");
@@ -1494,6 +1500,11 @@ export function init_manager(options)
                 {
                     const disk = await create_virtual_disk({ name: template.name + " virtual disk", size_gib: disk_size });
                     local.hda = await open_virtual_disk(disk.id);
+                    local.hda.onerror = (error, operation) => toast(
+                        "Virtual disk " + operation + " failed. Stop this VM before continuing; the disk operation was not confirmed as successful. " +
+                        (error && error.message ? error.message : String(error)),
+                        "error"
+                    );
                     const refs = read_local_media_refs();
                     refs[id] = refs[id] || {};
                     if(iso) refs[id].cdrom = { mediaId: (await media_library.put(iso, "installer-iso")).id };
@@ -1634,7 +1645,7 @@ export function init_manager(options)
     manual_save_button.onclick = save_manual_machine;
     $("start_emulation").parentNode.insertBefore(manual_save_button, $("start_emulation"));
     $("tb_start").onclick = () => start(selected);
-    $("tb_classic_mac").onclick = () => { window.location.href = "classic-mac-boot-test.html"; };
+    $(\"tb_classic_mac\").onclick = () => { window.location.href = \"classic-mac-boot-test.html\"; };
     $("tb_settings").onclick = () => open_settings(selected);
     $("tb_export").onclick = () => selected && export_machine(selected);
     $("tb_remove").onclick = () => remove_machine(selected);
