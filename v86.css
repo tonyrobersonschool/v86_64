@@ -1210,6 +1210,16 @@ dialog::backdrop {
     opacity: 100%;
 }
 
+/* Keep the Edit action explicitly labeled at every viewport size. */
+#tb_settings {
+    min-width: 66px;
+}
+#tb_settings span {
+    display: block !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+}
+
 @media (max-width: 900px) {
     .mgr-sidebar {
         width: 220px;
