@@ -1341,15 +1341,15 @@ export function init_manager(options)
                 const local = {};
                 if(iso)
                 {
-                    profile.media.cdrom = { url: "local-" + id + ".iso", async: true };
+                    profile["media"]["cdrom"] = { url: "local-" + id + ".iso", async: true };
                     local.cdrom = iso;
                 }
                 if(floppy)
                 {
-                    profile.media.fda = { url: "local-" + id + ".img" };
+                    profile["media"]["fda"] = { url: "local-" + id + ".img" };
                     local.fda = floppy;
                 }
-                profile.media.hda = { url: "local-" + id + "-disk.img", size: disk_size * 1024 * 1024 * 1024, async: true };
+                profile["media"]["hda"] = { url: "local-" + id + "-disk.img", size: disk_size * 1024 * 1024 * 1024, async: true };
                 const errors = validate_profile(profile);
                 if(errors.length)
                 {
