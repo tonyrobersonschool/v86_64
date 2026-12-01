@@ -50,8 +50,8 @@ button:disabled{opacity:.45;cursor:not-allowed}
     <small id="disk-info">Select a Mac OS disk image (.iso, .dsk, or .img).</small>
   </div>
 
-  <p class="notice">Privacy: both files are read locally by your browser and passed directly to the emulator worker. They are not uploaded to Netlify. Disk changes exist only in memory and are discarded when the test is closed or refreshed. Basilisk II supports classic 68k Macs only; PowerPC and newer Mac ROMs are not compatible.</p>
-  <p id="isolation">Checking browser support…</p>
+  <p class="notice">Privacy: both files are read locally by your browser and passed directly to the emulator worker. They are not uploaded to the hosting site. Disk changes exist only in memory and are discarded when the test is closed or refreshed. Basilisk II supports classic 68k Macs only; PowerPC and newer Mac ROMs are not compatible.</p>
+  <p id="isolation">Setting up browser isolation for the Macintosh emulator…</p>
 
   <div class="actions">
     <button id="back-manager" class="secondary" type="button">Back to Checker’s VM</button>
@@ -116,7 +116,7 @@ document.addEventListener("fullscreenchange", () => {
 
 isolation.textContent = window.crossOriginIsolated && typeof SharedArrayBuffer !== "undefined"
   ? "Browser isolation: ready for SharedArrayBuffer."
-  : "Browser isolation: not ready. This hosting service must send COOP/COEP response headers. GitHub Pages does not support these custom headers, so the Macintosh emulator cannot start on GitHub Pages.";
+  : "Browser isolation: preparing the GitHub Pages compatibility layer. The page will reload once to activate it.";
 
 function formatSize(n) {
   if (!n) return "";
@@ -190,7 +190,7 @@ bootButton.addEventListener("click", async () => {
   const diskFile = diskInput.files[0];
   if (!romFile || !diskFile) return;
   if (!window.crossOriginIsolated || typeof SharedArrayBuffer === "undefined") {
-    setStatus("Cannot start: SharedArrayBuffer is unavailable. Check the Netlify headers and reload.");
+    setStatus("Cannot start yet: the GitHub Pages isolation layer has not activated. Reload the page once and try again.");
     return;
   }
 
