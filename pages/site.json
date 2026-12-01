@@ -19,8 +19,8 @@
             "to": "https://portlandhodl.github.io/wasm-bitcoin-tools/apps/anchorwatch-recovery.html"
         }
     ],
-    "title": "v86_64 — 64-bit Linux in your browser",
-    "description": "A virtual machine manager for x86-64 Linux distributions, emulated in WebAssembly with a 64-bit JIT. Pick an ISO and boot it in your browser: nothing to install.",
+    "title": "Checker’s VM — Your computers, all in one place",
+    "description": "Create, edit, and run virtual computers in Checker’s VM, with a friendly home for classic PC and Macintosh systems.",
     "image": "og.jpg",
     "image_alt": "An Alpine Linux root shell running in the v86_64 browser emulator"
 }
