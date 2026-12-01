@@ -131,6 +131,8 @@ export class PersistentDiskBuffer {
         this.cache = new Map();
         this.write_queue = Promise.resolve();
         this.metadata = null;
+        this.onerror = undefined;
+        this.last_io_error = null;
     }
 
     async load() {
@@ -144,6 +146,13 @@ export class PersistentDiskBuffer {
             throw new Error("Virtual disk metadata has no valid capacity.");
         }
         this.onload?.({ buffer: undefined });
+    }
+
+    report_io_error(operation, error) {
+        this.last_io_error = { operation, message: error && error.message ? error.message : String(error), time: Date.now() };
+        console.error("Checker’s VM disk " + operation + " failed", error);
+        try { this.onerror?.(error, operation); }
+        catch(handlerError) { console.error("Checker’s VM disk error handler failed", handlerError); }
     }
 
     cacheChunk(index, bytes) {
@@ -189,7 +198,7 @@ export class PersistentDiskBuffer {
                 copied += count;
             }
             callback(result);
-        }).catch(error => console.error("Checker’s VM disk read failed", error));
+        }).catch(error => this.report_io_error("read", error));
     }
 
     set(start, data, callback) {
@@ -199,7 +208,7 @@ export class PersistentDiskBuffer {
             throw new RangeError("Invalid virtual disk write range.");
         }
         const copy = data.slice();
-        this.write_queue = this.write_queue.catch(() => {}).then(async () => {
+        const write = this.write_queue.then(async () => {
             const db = await open_database();
             let consumed = 0;
             while(consumed < copy.byteLength) {
@@ -222,7 +231,9 @@ export class PersistentDiskBuffer {
             }
             callback?.();
         });
-        this.write_queue.catch(error => console.error("Checker’s VM disk write failed", error));
+        // Keep the queue usable after a failed transaction, but never report the
+        // failed write as successful. The manager receives an explicit error hook.
+        this.write_queue = write.catch(error => this.report_io_error("write", error));
     }
 
     get_and_cache(start, len, callback) {
