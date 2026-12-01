@@ -160,8 +160,11 @@ test("Save State pauses the VM and resumes it after success or failure", async (
     const source = await fs_read_file(new URL("../src/browser/main.js", import.meta.url), "utf8");
     const handler = source.indexOf('$("save_state").onclick = async function()');
     const stop = source.indexOf("await emulator.stop()", handler);
-    const snapshot = source.indexOf("await emulator.save_state()", stop);
+    const snapshot = source.indexOf("await emulator.save_state(", stop);
     const resume = source.indexOf("emulator.run()", snapshot);
     assert.ok(handler >= 0 && stop > handler && snapshot > stop && resume > snapshot);
-    assert.match(source.slice(handler, source.indexOf('$("load_state").onclick', handler)), /finally/);
+    const save_handler = source.slice(handler, source.indexOf('$("load_state").onclick', handler));
+    assert.match(save_handler, /progress\s*=>/);
+    assert.match(save_handler, /Saving…\s*["+]\s*percent/);
+    assert.match(save_handler, /finally/);
 });
