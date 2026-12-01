@@ -230,7 +230,15 @@ export function init_manager(options)
         {
             if(refs[type] && refs[type].diskId)
             {
-                local[type] = await open_virtual_disk(refs[type].diskId);
+                const disk = await open_virtual_disk(refs[type].diskId);
+                disk.onerror = (error, operation) => {
+                    toast(
+                        "Virtual disk " + operation + " failed. Stop this VM before continuing; the affected disk operation was not confirmed as successful. " +
+                        (error && error.message ? error.message : String(error)),
+                        "error"
+                    );
+                };
+                local[type] = disk;
             }
         }
         local_files.set(machine.id, local);
