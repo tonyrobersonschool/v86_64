@@ -372,7 +372,7 @@ update_version:
 $(CLOSURE):
 	mkdir -p $(CLOSURE_DIR)
 	# don't upgrade until https://github.com/google/closure-compiler/issues/3972 is fixed
-	wget -nv -O $(CLOSURE) https://repo1.maven.org/maven2/com/google/javascript/closure-compiler/v20210601/closure-compiler-v20210601.jar
+	wget -nv -O $(CLOSURE) https://repo.maven.apache.org/maven2/com/google/javascript/closure-compiler-unshaded/v20210601/closure-compiler-unshaded-v20210601.jar
 
 build/integration-test-fs/fs.json: images/buildroot-bzimage68.bin
 	mkdir -p build/integration-test-fs/flat
