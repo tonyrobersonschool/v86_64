@@ -133,6 +133,7 @@ export class PersistentDiskBuffer {
         this.metadata = null;
         this.onerror = undefined;
         this.last_io_error = null;
+        this.failed_error = null;
     }
 
     async load() {
@@ -150,6 +151,7 @@ export class PersistentDiskBuffer {
 
     report_io_error(operation, error) {
         this.last_io_error = { operation, message: error && error.message ? error.message : String(error), time: Date.now() };
+        this.failed_error = error instanceof Error ? error : new Error(this.last_io_error.message);
         console.error("Checker’s VM disk " + operation + " failed", error);
         try { this.onerror?.(error, operation); }
         catch(handlerError) { console.error("Checker’s VM disk error handler failed", handlerError); }
@@ -186,6 +188,7 @@ export class PersistentDiskBuffer {
             throw new RangeError("Invalid virtual disk read range.");
         }
         this.write_queue.then(async () => {
+            if(this.failed_error) throw this.failed_error;
             const result = new Uint8Array(len);
             let copied = 0;
             while(copied < len) {
@@ -197,8 +200,11 @@ export class PersistentDiskBuffer {
                 result.set(chunk.subarray(within, within + count), copied);
                 copied += count;
             }
-            callback(result);
-        }).catch(error => this.report_io_error("read", error));
+            callback(result, null);
+        }).catch(error => {
+            this.report_io_error("read", error);
+            callback(undefined, error);
+        });
     }
 
     set(start, data, callback) {
@@ -209,6 +215,7 @@ export class PersistentDiskBuffer {
         }
         const copy = data.slice();
         const write = this.write_queue.then(async () => {
+            if(this.failed_error) throw this.failed_error;
             const db = await open_database();
             let consumed = 0;
             while(consumed < copy.byteLength) {
@@ -229,11 +236,14 @@ export class PersistentDiskBuffer {
                 this.cacheChunk(index, chunk);
                 consumed += count;
             }
-            callback?.();
+            callback?.(null);
         });
-        // Keep the queue usable after a failed transaction, but never report the
-        // failed write as successful. The manager receives an explicit error hook.
-        this.write_queue = write.catch(error => this.report_io_error("write", error));
+        // Complete the device callback with an error instead of leaving the IDE
+        // controller waiting forever. A failed disk is fail-closed for this session.
+        this.write_queue = write.catch(error => {
+            this.report_io_error("write", error);
+            callback?.(error);
+        });
     }
 
     get_and_cache(start, len, callback) {
