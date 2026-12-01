@@ -116,7 +116,7 @@ document.addEventListener("fullscreenchange", () => {
 
 isolation.textContent = window.crossOriginIsolated && typeof SharedArrayBuffer !== "undefined"
   ? "Browser isolation: ready for SharedArrayBuffer."
-  : "Browser isolation: not ready. The site needs COOP/COEP headers; reload after the Netlify deploy.";
+  : "Browser isolation: not ready. This hosting service must send COOP/COEP response headers. GitHub Pages does not support these custom headers, so the Macintosh emulator cannot start on GitHub Pages.";
 
 function formatSize(n) {
   if (!n) return "";
