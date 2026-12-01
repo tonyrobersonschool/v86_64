@@ -1797,13 +1797,16 @@ IDEInterface.prototype.do_write = function()
     //dbg_log(hex_dump(data), LOG_DISK);
     dbg_assert(this.data_length % 512 === 0);
     const byte_count = this.data_length;
+    this.report_io_diagnostic("write", "start", this.write_dest, byte_count);
     this.buffer.set(this.write_dest, data, error =>
     {
         if(error)
         {
+            this.report_io_diagnostic("write", "error", this.write_dest, byte_count, error);
             this.handle_io_error(error);
             return;
         }
+        this.report_io_diagnostic("write", "complete", this.write_dest, byte_count);
         this.ata_advance(this.current_command, byte_count / 512);
         this.status_reg = ATA_SR_DRDY|ATA_SR_DSC;
         this.push_irq();
@@ -2531,13 +2534,16 @@ IDEInterface.prototype.do_ata_write_sectors_dma = function()
 
     dbg_assert(offset === buffer.length);
 
+    this.report_io_diagnostic("write-dma", "start", start, byte_count);
     this.buffer.set(start, buffer, error =>
     {
         if(error)
         {
+            this.report_io_diagnostic("write-dma", "error", start, byte_count, error);
             this.handle_io_error(error);
             return;
         }
+        this.report_io_diagnostic("write-dma", "complete", start, byte_count);
         if(LOG_DETAILS & LOG_DETAIL_RW_DMA)
         {
             dbg_log(this.name + ": DMA write completed", LOG_DISK);
@@ -2838,9 +2844,26 @@ IDEInterface.prototype.handle_io_error = function(error)
     this.push_irq();
 };
 
+IDEInterface.prototype.report_io_diagnostic = function(operation, phase, start, length, error)
+{
+    this.bus.send("ide-io-diagnostic", {
+        time: Date.now(),
+        device: this.name,
+        operation,
+        phase,
+        lba: Math.floor(start / this.sector_size),
+        byte_offset: start,
+        byte_length: length,
+        command: this.current_command,
+        status: this.status_reg,
+        error: error ? String(error.message || error) : null,
+    });
+};
+
 IDEInterface.prototype.read_buffer = function(start, length, callback)
 {
     const id = this.last_io_id++;
+    this.report_io_diagnostic("read", "start", start, length);
     const abort = new AbortController();
     this.in_progress_io_ids.set(id, abort);
 
@@ -2855,6 +2878,7 @@ IDEInterface.prototype.read_buffer = function(start, length, callback)
         const removed = this.in_progress_io_ids.delete(id);
         dbg_assert(removed);
 
+        this.report_io_diagnostic("read", error ? "error" : "complete", start, length, error);
         callback(data, error);
     }, { signal: abort.signal });
 };
