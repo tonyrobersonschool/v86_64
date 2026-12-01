@@ -2844,7 +2844,7 @@ IDEInterface.prototype.handle_io_error = function(error)
     this.push_irq();
 };
 
-IDEInterface.prototype.report_io_diagnostic = function(operation, phase, start, length, error)
+IDEInterface.prototype.report_io_diagnostic = function(operation, phase, start, length, error = null)
 {
     this.bus.send("ide-io-diagnostic", {
         time: Date.now(),
