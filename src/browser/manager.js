@@ -630,7 +630,6 @@ export function init_manager(options)
                 case "hdb": profile.hdb = image; break;
                 case "fda": profile.fda = image; break;
                 case "fdb": profile.fdb = image; break;
-                case "hdb": profile.hdb = image; break;
                 case "bzimage": profile.bzimage = image; break;
                 case "initrd": profile.initrd = image; break;
                 case "multiboot": profile.multiboot = image; break;
