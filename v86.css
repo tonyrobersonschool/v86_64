@@ -1544,3 +1544,29 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .win-title { background: #f3f5f8 !important; color: #27313d !important; }
 .win-tab.active { color: #354254 !important; }
 .toast { box-shadow: 0 8px 25px rgba(35,45,60,.12) !important; }
+
+
+/* Keep toolbar actions readable on every device. */
+.mgr-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+.mgr-toolbar .tb {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    min-width: max-content;
+    white-space: nowrap;
+}
+.mgr-toolbar .tb span {
+    display: inline !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+}
+/* Keep the legacy version / fork / project-links footer out of the interface. */
+.mgr-status {
+    display: none !important;
+}
