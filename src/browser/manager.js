@@ -163,7 +163,7 @@ export function init_manager(options)
     // "local-*" URLs are storage identifiers, never site-relative HTTP files.
     function is_local_media_url(url)
     {
-        return typeof url === "string" && url.startsWith("local-");
+        return typeof url === "string" && /(?:^|\/)local-[^/?#]*$/.test(url);
     }
 
     function move_local_media_identity(from, to)
