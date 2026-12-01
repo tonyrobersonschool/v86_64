@@ -129,8 +129,24 @@ export class PersistentDiskBuffer {
         this.onload = undefined;
         this.onprogress = undefined;
         this.cache = new Map();
+        // Keep the queue usable after an individual IndexedDB failure. A rejected
+        // queue previously caused every later read to be skipped indefinitely.
         this.write_queue = Promise.resolve();
         this.metadata = null;
+        this.onerror = undefined;
+        this.last_io_error = null;
+    }
+
+    report_io_error(operation, error) {
+        this.last_io_error = { operation, error, at: new Date().toISOString() };
+        console.error("Checker’s VM virtual disk " + operation + " failed", error);
+        if(typeof this.onerror === "function") {
+            try {
+                this.onerror(error, operation);
+            } catch(handler_error) {
+                console.error("Checker’s VM disk error handler failed", handler_error);
+            }
+        }
     }
 
     async load() {
@@ -189,7 +205,7 @@ export class PersistentDiskBuffer {
                 copied += count;
             }
             callback(result);
-        }).catch(error => console.error("Checker’s VM disk read failed", error));
+        }).catch(error => this.report_io_error("read", error));
     }
 
     set(start, data, callback) {
@@ -199,7 +215,7 @@ export class PersistentDiskBuffer {
             throw new RangeError("Invalid virtual disk write range.");
         }
         const copy = data.slice();
-        this.write_queue = this.write_queue.catch(() => {}).then(async () => {
+        const write = this.write_queue.then(async () => {
             const db = await open_database();
             let consumed = 0;
             while(consumed < copy.byteLength) {
@@ -217,12 +233,20 @@ export class PersistentDiskBuffer {
                     data: chunk.buffer,
                 });
                 await transaction_done(tx);
+                // Publish the new cache contents only after IndexedDB commits.
                 this.cacheChunk(index, chunk);
                 consumed += count;
             }
+            this.last_io_error = null;
             callback?.();
         });
-        this.write_queue.catch(error => console.error("Checker’s VM disk write failed", error));
+
+        // Do not let one rejected transaction poison the queue forever. The
+        // failed write is NOT reported as successful: its callback is withheld,
+        // while the error hook receives the failure for the UI/diagnostics.
+        this.write_queue = write.catch(error => {
+            this.report_io_error("write", error);
+        });
     }
 
     get_and_cache(start, len, callback) {
