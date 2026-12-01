@@ -39,10 +39,14 @@ jobs:
           path: qemu-wasm-src
           submodules: false
 
-      - name: Initialize QEMU submodules (skip unavailable EDK2 test-only dependency)
+      - name: Initialize QEMU submodules (omit optional EDK2 firmware source)
         run: |
           set -euxo pipefail
-          git -C qemu-wasm-src config submodule.roms/edk2/UnitTestFrameworkPkg/Library/SubhookLib/subhook.update none
+          # EDK2 is not needed to compile the QEMU system emulators. Its nested
+          # SubhookLib test dependency points at an unavailable GitHub repository.
+          # Skip the entire optional firmware-source submodule rather than letting
+          # a test-only nested dependency abort both emulator builds.
+          git -C qemu-wasm-src config submodule.roms/edk2.update none
           git -C qemu-wasm-src submodule update --init --recursive --depth=1
 
       - name: Build Emscripten toolchain image
