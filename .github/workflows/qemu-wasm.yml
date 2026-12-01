@@ -37,7 +37,13 @@ jobs:
           repository: ktock/qemu-wasm
           ref: 0ef7b4e2814b231705d8371dd7997f5b72e70baf
           path: qemu-wasm-src
-          submodules: recursive
+          submodules: false
+
+      - name: Initialize QEMU submodules (skip unavailable EDK2 test-only dependency)
+        run: |
+          set -euxo pipefail
+          git -C qemu-wasm-src config submodule.roms/edk2/UnitTestFrameworkPkg/Library/SubhookLib/subhook.update none
+          git -C qemu-wasm-src submodule update --init --recursive --depth=1
 
       - name: Build Emscripten toolchain image
         run: docker build -t checker-qemu-wasm -f qemu-wasm-src/Dockerfile qemu-wasm-src
