@@ -258,14 +258,31 @@ export function init_manager(options)
         $("mgr_status").textContent = text;
     }
 
+    function read_hidden_served()
+    {
+        try
+        {
+            const value = JSON.parse(globalThis.localStorage.getItem("checkers-vm.hidden-served.v1") || "[]");
+            return Array.isArray(value) ? value.filter(id => typeof id === "string") : [];
+        }
+        catch(e) { return []; }
+    }
+
+    function write_hidden_served(ids)
+    {
+        globalThis.localStorage.setItem("checkers-vm.hidden-served.v1", JSON.stringify(ids));
+    }
+
     function rebuild(catalogue_profiles)
     {
         const overrides = load_overrides();
+        const hidden = new Set(read_hidden_served());
         const served_ids = new Set();
         const result = [];
         for(const p of catalogue_profiles)
         {
             served_ids.add(p["id"]);
+            if(hidden.has(p["id"])) continue;
             const override = overrides[p["id"]];
             const edited = !!override && !validate_profile(override).length;
             result.push({ id: p["id"], raw: edited ? override : p, served: p, source: "served", edited });
@@ -442,7 +459,7 @@ export function init_manager(options)
         $("tb_start").disabled = !has;
         $("tb_settings").disabled = !has;
         $("tb_export").disabled = !has;
-        $("tb_remove").disabled = !has || selected.source !== "imported";
+        $("tb_remove").disabled = !has;
         $("tb_remove").title = has && selected.source !== "imported" ?
             "Served machines can't be removed (edits can be reverted in Settings)" : "Remove imported machine";
     }
@@ -477,7 +494,7 @@ export function init_manager(options)
         {
             const empty = el("div", "details-empty");
             empty.appendChild(el("pre", "ascii-logo", ASCII_LOGO));
-            empty.appendChild(el("p", "", "No machine selected. Import a machine profile (*.json) to get started."));
+            empty.appendChild(el("p", "", "Choose a computer to see its details, or use Add VM to create one."));
             details.appendChild(empty);
             return;
         }
@@ -722,15 +739,33 @@ export function init_manager(options)
 
     function remove_machine(machine)
     {
-        if(!machine || machine.source !== "imported") return;
-        if(!window.confirm(`Remove "${machine.raw["name"]}"? The profile is deleted from this browser.`)) return;
-        save_imported(load_imported().filter(p => p["id"] !== machine.id));
-        local_files.delete(machine.id);
+        if(!machine) return;
+        const scope = machine.source === "served" ?
+            "This hides the built-in entry on this browser only. Its shared profile and disk files are kept." :
+            "This removes the saved profile from this browser. Its stored disk files are kept separately.";
+        if(!window.confirm("Remove " + JSON.stringify(machine.raw["name"]) + "?\n\n" + scope)) return;
+        if(machine.source === "served")
+        {
+            const hidden = new Set(read_hidden_served());
+            hidden.add(machine.id);
+            try
+            {
+                write_hidden_served(Array.from(hidden));
+                const overrides = load_overrides();
+                delete overrides[machine.id];
+                save_overrides(overrides);
+            }
+            catch(error) { toast("Could not hide this computer: " + error.message, "error"); return; }
+        }
+        else
+        {
+            save_imported(load_imported().filter(p => p["id"] !== machine.id));
+            local_files.delete(machine.id);
+        }
         selected = null;
-        toast(`Removed ${machine.raw["name"]}`);
+        toast("Removed " + machine.raw["name"]);
         refresh(false);
     }
-
     /**
      * Add profiles (already validated) to the imported list
      * @param {!Array<!Object>} profiles
@@ -1583,9 +1618,9 @@ export function init_manager(options)
     // ---- toolbar and keyboard ----
 
     $("tb_import").onclick = open_import;
-    const template_button = el("button", "tb", "Templates");
+    const template_button = el("button", "tb", "Add VM");
     template_button.type = "button";
-    template_button.title = "Browse Checker’s VM operating-system templates";
+    template_button.title = "Add a computer from a ready-made template";
     $("tb_manual").parentNode.insertBefore(template_button, $("tb_manual"));
     template_button.onclick = open_templates;
     $("tb_manual").onclick = () => $("manual_dialog").showModal();
@@ -1596,6 +1631,7 @@ export function init_manager(options)
     manual_save_button.onclick = save_manual_machine;
     $("start_emulation").parentNode.insertBefore(manual_save_button, $("start_emulation"));
     $("tb_start").onclick = () => start(selected);
+    $("tb_classic_mac").onclick = () => { window.location.href = "classic-mac-boot-test.html"; };
     $("tb_settings").onclick = () => open_settings(selected);
     $("tb_export").onclick = () => selected && export_machine(selected);
     $("tb_remove").onclick = () => remove_machine(selected);
@@ -1659,7 +1695,7 @@ export function init_manager(options)
     tick();
     setInterval(tick, 1000);
 
-    set_status("loading machine catalogue...");
+    set_status("Getting your computers ready…");
     render_details();
 
     return load_catalogue(query_args.get("cdn")).then(result =>
