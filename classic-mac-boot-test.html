@@ -1,0 +1,404 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Checker’s Classic Mac Boot Test</title>
+<style>
+:root{color-scheme:dark;font-family:system-ui,-apple-system,sans-serif;background:#101713;color:#e8f1eb}
+*{box-sizing:border-box}
+body{max-width:980px;margin:34px auto;padding:0 18px}
+main{background:#18231c;border:1px solid #34513c;border-radius:18px;padding:24px}
+h1{margin:0 0 8px;font-size:28px}
+p{color:#b9c9bd;line-height:1.5}
+.panel{background:#101713;border:1px solid #2e4434;border-radius:12px;padding:16px;margin:16px 0}
+label{display:block;font-weight:650;margin:0 0 8px}
+input[type=file]{display:block;width:100%;margin:8px 0;color:#dce9df}
+small{display:block;color:#9fb2a4}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+button{background:#247b43;color:white;border:0;border-radius:9px;padding:12px 18px;font-size:15px;font-weight:700;cursor:pointer}
+button.secondary{background:#35443a}
+button:disabled{opacity:.45;cursor:not-allowed}
+#status{padding:13px;background:#0d140f;border:1px solid #304637;border-radius:10px;white-space:pre-wrap;min-height:48px}
+#screen-wrap{margin-top:18px;background:#080b09;border:1px solid #49644f;border-radius:12px;padding:12px;min-height:160px;display:grid;place-items:center}
+#screen{display:block;max-width:100%;height:auto;image-rendering:pixelated;background:#000;outline:none}
+#screen[hidden]{display:none}
+#fullscreen{display:none}
+#screen-wrap:fullscreen{position:fixed;inset:0;z-index:99999;margin:0;padding:20px;border:0;border-radius:0;background:#050705;min-height:100vh;width:100vw;height:100vh;display:flex;align-items:center;justify-content:center}
+#screen-wrap:fullscreen #screen{display:block;width:min(94vw, calc(94vh * 4 / 3)) !important;height:auto !important;max-width:none;max-height:none;aspect-ratio:4 / 3;object-fit:fill;image-rendering:pixelated;flex:none}
+#screen-wrap:fullscreen #screen-placeholder{font-size:18px}
+#log{max-height:220px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;color:#b8c8bc;font:12px ui-monospace,monospace}
+.notice{font-size:13px;color:#9fb2a4}
+.good{color:#8fe0a8}
+.bad{color:#ffb0a8}
+</style>
+</head>
+<body>
+<main>
+  <h1>Classic Mac OS boot test</h1>
+  <p>Run a classic 68k Macintosh. Select a compatible Macintosh ROM and a Mac OS disk image. The emulator checks the ROM before starting.</p>
+
+  <div class="panel">
+    <label for="rom">1. Select a Macintosh ROM</label>
+    <input id="rom" type="file" accept=".rom,.ROM,.bin,.BIN,application/octet-stream">
+    <small id="rom-info">Supported Basilisk II ROMs: 512 KB or 1 MB 68k Macintosh ROM images (not PowerPC ROMs).</small>
+  </div>
+
+  <div class="panel">
+    <label for="disk">2. Select the System 7.5.3 disk image</label>
+    <input id="disk" type="file" accept=".iso,.dsk,.img,application/octet-stream">
+    <small id="disk-info">Select a Mac OS disk image (.iso, .dsk, or .img).</small>
+  </div>
+
+  <p class="notice">Privacy: both files are read locally by your browser and passed directly to the emulator worker. They are not uploaded to Netlify. Disk changes exist only in memory and are discarded when the test is closed or refreshed. Basilisk II supports classic 68k Macs only; PowerPC and newer Mac ROMs are not compatible.</p>
+  <p id="isolation">Checking browser support…</p>
+
+  <div class="actions">
+    <button id="back-manager" class="secondary" type="button">Back to Checker’s VM Manager</button>
+    <button id="boot" type="button" disabled>Start Macintosh</button>
+    <button id="stop" class="secondary" type="button" disabled>Stop test</button>
+    <button id="fullscreen" class="secondary" type="button">Enter full screen</button>
+  </div>
+
+  <div id="status" role="status" aria-live="polite">Choose both files to begin.</div>
+  <div id="screen-wrap">
+    <canvas id="screen" width="512" height="384" tabindex="0" aria-label="Emulated Macintosh screen" hidden></canvas>
+    <span id="screen-placeholder" class="notice">The Macintosh display will appear here.</span>
+  </div>
+
+  <div class="panel">
+    <label>Emulator log</label>
+    <pre id="log">No emulator messages yet.</pre>
+  </div>
+</main>
+
+<script>
+const romInput = document.getElementById("rom");
+const diskInput = document.getElementById("disk");
+const bootButton = document.getElementById("boot");
+const stopButton = document.getElementById("stop");
+const statusBox = document.getElementById("status");
+const logBox = document.getElementById("log");
+const canvas = document.getElementById("screen");
+const placeholder = document.getElementById("screen-placeholder");
+const isolation = document.getElementById("isolation");
+const fullscreenButton = document.getElementById("fullscreen");
+const screenWrap = document.getElementById("screen-wrap");
+document.getElementById("back-manager").addEventListener("click", () => {
+  if (window.parent !== window) window.parent.postMessage("classic-mac-close", "*");
+  else window.location.href = "index.html";
+});
+
+let worker = null;
+let videoBuffer = null;
+let videoMode = null;
+let inputView = null;
+let context = null;
+let imageData = null;
+let hasFrame = false;
+
+fullscreenButton.style.display = document.fullscreenEnabled ? "inline-block" : "none";
+fullscreenButton.addEventListener("click", async () => {
+  try {
+    if (document.fullscreenElement === screenWrap) {
+      await document.exitFullscreen();
+    } else {
+      await screenWrap.requestFullscreen();
+      canvas.focus();
+    }
+  } catch (error) {
+    setStatus("Full screen could not be opened: " + (error.message || error));
+  }
+});
+document.addEventListener("fullscreenchange", () => {
+  fullscreenButton.textContent = document.fullscreenElement === screenWrap
+    ? "Exit full screen" : "Enter full screen";
+  if (document.fullscreenElement === screenWrap) canvas.focus();
+  else { canvas.style.width = ""; canvas.style.height = ""; }
+});
+
+isolation.textContent = window.crossOriginIsolated && typeof SharedArrayBuffer !== "undefined"
+  ? "Browser isolation: ready for SharedArrayBuffer."
+  : "Browser isolation: not ready. The site needs COOP/COEP headers; reload after the Netlify deploy.";
+
+function formatSize(n) {
+  if (!n) return "";
+  return n >= 1024 * 1024 ? (n / 1024 / 1024).toFixed(1) + " MB" : Math.round(n / 1024) + " KB";
+}
+let romIsSupported = false;
+let romValidationToken = 0;
+async function inspectMacRom(file) {
+  if (!file || ![524288, 1048576].includes(file.size)) {
+    return { ok: false, message: "Unsupported ROM size. Basilisk II needs a 512 KB or 1 MB compatible 68k Mac ROM." };
+  }
+  const header = new Uint8Array(await file.slice(8, 10).arrayBuffer());
+  if (header.length !== 2) return { ok: false, message: "The ROM file is incomplete." };
+  const version = (header[0] << 8) | header[1];
+  if (version === 0x067c) return { ok: true, message: "Recognized 32-bit-clean Macintosh ROM (" + formatSize(file.size) + ")." };
+  if (version === 0x0276 && file.size === 524288) return { ok: true, message: "Recognized classic Macintosh ROM (512 KB)." };
+  return { ok: false, message: "This file does not have a supported Basilisk II Macintosh ROM signature. Choose a compatible 68k Mac ROM, not a PC BIOS or PowerPC ROM." };
+}
+async function updateFiles() {
+  const token = ++romValidationToken;
+  const rom = romInput.files[0];
+  const disk = diskInput.files[0];
+  romIsSupported = false;
+  if (rom) {
+    document.getElementById("rom-info").textContent = "Checking " + rom.name + "…";
+    try {
+      const result = await inspectMacRom(rom);
+      if (token !== romValidationToken) return;
+      romIsSupported = result.ok;
+      document.getElementById("rom-info").textContent = rom.name + " — " + result.message;
+    } catch (error) {
+      if (token !== romValidationToken) return;
+      document.getElementById("rom-info").textContent = "Could not inspect this ROM: " + (error.message || error);
+    }
+  } else {
+    document.getElementById("rom-info").textContent = "Supported: 512 KB or 1 MB compatible 68k Macintosh ROMs.";
+  }
+  document.getElementById("disk-info").textContent = disk
+    ? disk.name + " — " + formatSize(disk.size)
+    : "Select a Mac OS disk image (.iso, .dsk, or .img).";
+  bootButton.disabled = !(rom && romIsSupported && disk && disk.size >= 1024 * 1024) || !window.crossOriginIsolated;
+}
+romInput.addEventListener("change", updateFiles);
+diskInput.addEventListener("change", updateFiles);
+
+function log(message) {
+  if (logBox.textContent === "No emulator messages yet.") logBox.textContent = "";
+  logBox.textContent += String(message) + "\n";
+  logBox.scrollTop = logBox.scrollHeight;
+}
+function setStatus(message) {
+  statusBox.textContent = message;
+}
+function stopEmulator() {
+  if (worker) worker.terminate();
+  worker = null;
+  videoBuffer = null;
+  videoMode = null;
+  inputView = null;
+  context = null;
+  imageData = null;
+  hasFrame = false;
+  stopButton.disabled = true;
+  bootButton.disabled = !(romInput.files[0] && romIsSupported && diskInput.files[0] && diskInput.files[0].size >= 1024 * 1024 && window.crossOriginIsolated);
+  setStatus("Test stopped. No changes were made to the main VM.");
+}
+stopButton.addEventListener("click", stopEmulator);
+
+bootButton.addEventListener("click", async () => {
+  const romFile = romInput.files[0];
+  const diskFile = diskInput.files[0];
+  if (!romFile || !diskFile) return;
+  if (!window.crossOriginIsolated || typeof SharedArrayBuffer === "undefined") {
+    setStatus("Cannot start: SharedArrayBuffer is unavailable. Check the Netlify headers and reload.");
+    return;
+  }
+
+  bootButton.disabled = true;
+  stopButton.disabled = true;
+  canvas.hidden = true;
+  placeholder.hidden = false;
+  logBox.textContent = "";
+  setStatus("Reading the selected ROM and disk image locally…");
+
+  try {
+    const [romBuffer, diskBuffer] = await Promise.all([romFile.arrayBuffer(), diskFile.arrayBuffer()]);
+    setStatus("Starting the isolated Macintosh emulator…");
+    worker = new Worker("./classic-mac-boot-worker.js", { type: "module" });
+    stopButton.disabled = false;
+
+    worker.onmessage = event => {
+      const m = event.data || {};
+      if (m.type === "emulator_status") {
+        setStatus(m.text || "Starting…");
+      } else if (m.type === "emulator_log") {
+        log(m.text || "");
+      } else if (m.type === "emulator_handles") {
+        videoBuffer = new Uint8Array(m.videoBuffer);
+        videoMode = new Int32Array(m.videoModeBuffer);
+        inputView = new Int32Array(m.inputBuffer);
+        canvas.width = m.screenWidth;
+        canvas.height = m.screenHeight;
+        context = canvas.getContext("2d", { alpha: false });
+        imageData = context.createImageData(canvas.width, canvas.height);
+        canvas.hidden = false;
+        placeholder.hidden = true;
+        setStatus("Emulator memory is ready. Loading the Macintosh…");
+      } else if (m.type === "emulator_video_open") {
+        canvas.width = m.width;
+        canvas.height = m.height;
+        if (context) imageData = context.createImageData(m.width, m.height);
+        log("Macintosh video opened: " + m.width + " × " + m.height);
+      } else if (m.type === "emulator_blit") {
+        drawFrame();
+      } else if (m.type === "emulator_ready") {
+        setStatus("Basilisk II is running. Waiting for the Macintosh startup screen…");
+        log("Basilisk II runtime initialized; the operating system is now starting.");
+      } else if (m.type === "emulator_error") {
+        setStatus("Boot test error: " + m.error);
+        log("ERROR: " + m.error);
+        stopButton.disabled = false;
+      } else if (m.type === "emulator_stopped") {
+        log("Emulator stopped.");
+      }
+    };
+
+    worker.onerror = event => {
+      setStatus("Worker error: " + (event.message || "The boot worker could not start."));
+      log("WORKER ERROR: " + (event.message || "unknown"));
+    };
+
+    worker.postMessage({
+      type: "start",
+      romBuffer,
+      diskBuffer
+    }, [romBuffer, diskBuffer]);
+  } catch (error) {
+    setStatus("Could not read the selected files: " + (error.message || error));
+    stopButton.disabled = true;
+    bootButton.disabled = false;
+  }
+});
+
+function drawFrame() {
+  if (!videoBuffer || !videoMode || !context || !imageData) return;
+  const available = videoMode[0];
+  if (!available) return;
+  const source = videoBuffer;
+  const target = imageData.data;
+  const pixels = Math.min(canvas.width * canvas.height, Math.floor(available / 4));
+  for (let p = 0, i = 0; p < pixels; p++, i += 4) {
+    target[i] = source[i + 2];
+    target[i + 1] = source[i + 1];
+    target[i + 2] = source[i];
+    target[i + 3] = 255;
+  }
+  context.putImageData(imageData, 0, 0);
+  if (!hasFrame) {
+    hasFrame = true;
+    setStatus("Macintosh video output detected. The Macintosh is attempting to boot the selected Mac OS image…");
+    log("First Macintosh video frame received.");
+  }
+}
+
+// Main-thread input queue using Basilisk II's shared-memory lock protocol.
+const ADDR = {
+  lock: 0, mouseFlag: 1, mouseX: 2, mouseY: 3, mouseButton: 4,
+  keyFlag: 5, keyCode: 6, keyState: 7, ethernetFlag: 9,
+  keyModifiers: 15, mouseButton2: 16
+};
+const LOCK = { UI: 1, EMUL_READY: 2 };
+const queue = [];
+let drainScheduled = false;
+
+const keyMap = {
+  KeyA:0x00,KeyS:0x01,KeyD:0x02,KeyF:0x03,KeyH:0x04,KeyG:0x05,KeyZ:0x06,KeyX:0x07,KeyC:0x08,KeyV:0x09,KeyB:0x0b,
+  KeyQ:0x0c,KeyW:0x0d,KeyE:0x0e,KeyR:0x0f,KeyY:0x10,KeyT:0x11,KeyO:0x1f,KeyU:0x20,KeyI:0x22,KeyP:0x23,KeyL:0x25,
+  KeyJ:0x26,KeyK:0x28,KeyN:0x2d,KeyM:0x2e,Digit1:0x12,Digit2:0x13,Digit3:0x14,Digit4:0x15,Digit5:0x17,
+  Digit6:0x16,Digit7:0x1a,Digit8:0x1c,Digit9:0x19,Digit0:0x1d,Equal:0x18,Minus:0x1b,BracketRight:0x1e,BracketLeft:0x21,
+  Quote:0x27,Semicolon:0x29,Backslash:0x2a,Comma:0x2b,Slash:0x2c,Period:0x2f,Backquote:0x32,Enter:0x24,Tab:0x30,
+  Space:0x31,Backspace:0x33,Escape:0x35,MetaLeft:0x37,MetaRight:0x37,ShiftLeft:0x38,ShiftRight:0x7b,CapsLock:0x39,
+  AltLeft:0x3a,AltRight:0x7c,ControlLeft:0x36,ControlRight:0x7d,ArrowLeft:0x3b,ArrowRight:0x3c,ArrowDown:0x3d,
+  ArrowUp:0x3e,Home:0x73,End:0x77,PageUp:0x74,PageDown:0x79,Delete:0x75
+};
+
+function enqueueInput(item) {
+  queue.push(item);
+  drainInput();
+}
+function drainInput() {
+  if (!inputView || !queue.length) return;
+  if (Atomics.compareExchange(inputView, ADDR.lock, 0, LOCK.UI) !== 0) {
+    if (!drainScheduled) {
+      drainScheduled = true;
+      setTimeout(() => { drainScheduled = false; drainInput(); }, 0);
+    }
+    return;
+  }
+  let hasMouse = false, mx = 0, my = 0, left = -1, right = -1, hasKey = false, kc = 0, ks = 0, km = 0;
+  const remaining = [];
+  for (const ev of queue) {
+    if (ev.type === "move") { hasMouse = true; mx = ev.x; my = ev.y; }
+    else if (ev.type === "down" || ev.type === "up") {
+      const value = ev.type === "down" ? 1 : 0;
+      if (ev.button === 2) right = value; else left = value;
+    } else if (ev.type === "keydown" || ev.type === "keyup") {
+      if (hasKey) { remaining.push(ev); continue; }
+      hasKey = true; kc = ev.code; ks = ev.type === "keydown" ? 1 : 0; km = ev.mods;
+    }
+  }
+  if (hasMouse) {
+    inputView[ADDR.mouseFlag] = 1;
+    inputView[ADDR.mouseX] = mx;
+    inputView[ADDR.mouseY] = my;
+  }
+  inputView[ADDR.mouseButton] = left;
+  inputView[ADDR.mouseButton2] = right;
+  if (hasKey) {
+    inputView[ADDR.keyFlag] = 1;
+    inputView[ADDR.keyCode] = kc;
+    inputView[ADDR.keyState] = ks;
+    inputView[ADDR.keyModifiers] = km;
+  }
+  Atomics.store(inputView, ADDR.lock, LOCK.EMUL_READY);
+  Atomics.notify(inputView, ADDR.lock);
+  queue.length = 0;
+  if (remaining.length) {
+    queue.push(...remaining);
+    if (!drainScheduled) {
+      drainScheduled = true;
+      setTimeout(() => { drainScheduled = false; drainInput(); }, 0);
+    }
+  }
+}
+
+function editableFocus() {
+  const el = document.activeElement;
+  if (!el || el === document.body || el === canvas) return false;
+  return el.isContentEditable || ["INPUT","TEXTAREA","SELECT","BUTTON"].includes(el.tagName);
+}
+function pointerMove(event) {
+  if (!canvas.width || !canvas.height) return;
+  const rect = canvas.getBoundingClientRect();
+  if (!rect.width || !rect.height) return;
+  const x = Math.max(0, Math.min(canvas.width - 1, (event.clientX - rect.left) * canvas.width / rect.width));
+  const y = Math.max(0, Math.min(canvas.height - 1, (event.clientY - rect.top) * canvas.height / rect.height));
+  enqueueInput({ type: "move", x: Math.floor(x), y: Math.floor(y) });
+}
+canvas.addEventListener("pointermove", pointerMove);
+canvas.addEventListener("pointerdown", event => {
+  canvas.focus();
+  try { canvas.setPointerCapture(event.pointerId); } catch (_) {}
+  pointerMove(event);
+  enqueueInput({ type: "down", button: event.button });
+});
+canvas.addEventListener("pointerup", event => {
+  enqueueInput({ type: "up", button: event.button });
+  try { canvas.releasePointerCapture(event.pointerId); } catch (_) {}
+});
+canvas.addEventListener("pointercancel", event => enqueueInput({ type: "up", button: event.button }));
+canvas.addEventListener("contextmenu", event => event.preventDefault());
+
+function modifierBits(event) {
+  return (event.shiftKey ? 1 : 0) | (event.ctrlKey ? 2 : 0) | (event.altKey ? 4 : 0) | (event.metaKey ? 8 : 0);
+}
+window.addEventListener("keydown", event => {
+  if (editableFocus()) return;
+  const code = keyMap[event.code];
+  if (code === undefined) return;
+  event.preventDefault();
+  enqueueInput({ type: "keydown", code, mods: modifierBits(event) });
+});
+window.addEventListener("keyup", event => {
+  if (editableFocus()) return;
+  const code = keyMap[event.code];
+  if (code === undefined) return;
+  event.preventDefault();
+  enqueueInput({ type: "keyup", code, mods: modifierBits(event) });
+});
+</script>
+</body>
+</html>

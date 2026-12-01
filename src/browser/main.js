@@ -671,6 +671,15 @@ async function start_emulation(profile, query_args)
             settings.hda = { buffer: new ArrayBuffer(size) };
             new_query_args.set("hda.empty", String(size));
         }
+        // The PC setup dialog can create a blank disk from a capacity preset.
+        // An explicitly selected disk image or profile disk always takes precedence.
+        const pc_disk_size_mb = +$("pc_disk_size")?.value;
+        if(!settings.hda && pc_disk_size_mb > 0)
+        {
+            const size = Math.max(1, Math.min(MAX_ARRAY_BUFFER_SIZE_MB, pc_disk_size_mb)) * 1024 * 1024;
+            settings.hda = { buffer: new ArrayBuffer(size) };
+            new_query_args.set("hda.empty", String(size));
+        }
         const hdb = $("hdb_image")?.files[0];
         if(hdb)
         {

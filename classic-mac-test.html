@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Checker's Classic Mac Engine Test</title>
+<style>
+:root{color-scheme:dark;font-family:system-ui,sans-serif;background:#101713;color:#e8f1eb}
+body{max-width:760px;margin:48px auto;padding:0 20px}
+main{background:#18231c;border:1px solid #34513c;border-radius:16px;padding:26px}
+h1{margin-top:0}p{color:#b9c9bd;line-height:1.5}
+button{background:#247b43;color:white;border:0;border-radius:9px;padding:12px 18px;font-size:15px;font-weight:650;cursor:pointer}
+button:disabled{opacity:.55;cursor:wait}
+#status{margin-top:18px;padding:14px;border-radius:10px;background:#101713;white-space:pre-wrap;min-height:48px}
+.note{font-size:13px;color:#9fb2a4}
+</style>
+</head>
+<body>
+<main>
+<h1>Classic Mac engine test</h1>
+<p>This isolated test checks that the Basilisk II JavaScript module and WebAssembly file can load on this site. It does not start Mac OS or change the main VM manager.</p>
+<button id="test" type="button">Test Classic Mac engine</button>
+<div id="status" role="status" aria-live="polite">Not tested yet.</div>
+<p class="note">A successful result confirms the engine files load. A Macintosh ROM and bootable disk image, plus the full input/video/disk worker connection, are still required for an actual Mac desktop.</p>
+</main>
+<script>
+const button=document.getElementById("test");
+const status=document.getElementById("status");
+let worker;
+button.addEventListener("click",()=>{
+  button.disabled=true;
+  status.textContent="Starting isolated engine check…";
+  if(worker) worker.terminate();
+  worker=new Worker("./classic-mac-smoke-worker.js",{type:"module"});
+  const timeout=setTimeout(()=>{
+    status.textContent="Timed out waiting for the engine. Check the browser console and the Network tab.";
+    worker.terminate();button.disabled=false;
+  },30000);
+  worker.onmessage=(event)=>{
+    clearTimeout(timeout);
+    const data=event.data||{};
+    status.textContent=data.message||"The worker returned an unknown result.";
+    button.disabled=false;
+  };
+  worker.onerror=(event)=>{
+    clearTimeout(timeout);
+    status.textContent="Engine test failed: "+(event.message||"Worker could not start.");
+    button.disabled=false;
+  };
+  worker.postMessage({type:"test"});
+});
+</script>
+</body>
+</html>

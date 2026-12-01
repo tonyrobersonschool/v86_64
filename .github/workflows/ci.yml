@@ -199,3 +199,106 @@ jobs:
       - name: Release to NPM
         run: npm publish --provenance --access public
         if: github.repository == 'copy/v86'
+
+
+  build-basilisk:
+    name: Build Classic Mac (Basilisk II)
+    if: github.ref == 'refs/heads/classic-mac-test'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Checkout Basilisk II WebAssembly source
+        uses: actions/checkout@v4
+        with:
+          repository: mihaip/macemu
+          ref: infinite-mac-kanjitalk755
+          path: macemu
+          submodules: recursive
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential autoconf automake libtool libtool-bin pkg-config gettext lzip
+
+      - name: Set up Emscripten
+        uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: 6.0.11
+          actions-cache-folder: emsdk-cache
+
+      - name: Generate native CPU support files
+        working-directory: macemu/BasiliskII/src/Unix
+        run: |
+          chmod +x _embootstrap.sh _emconfigure.sh
+          ./_embootstrap.sh
+
+      - name: Build GMP and MPFR for WebAssembly
+        working-directory: macemu/BasiliskII/src/Unix
+        run: |
+          test -f _em_build_mpfr.sh
+          chmod +x _em_build_mpfr.sh
+          export EM_LIBS="${RUNNER_TEMP}/emlibs"
+          mkdir -p "${EM_LIBS}"
+          echo "EM_LIBS=${EM_LIBS}" >> "${GITHUB_ENV}"
+          # Patch the upstream helper with Python to avoid fragile sed quoting.
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("_em_build_mpfr.sh")
+          s = p.read_text()
+          s = s.replace("source /emsdk/emsdk_env.sh", 'source "${EMSDK}/emsdk_env.sh"')
+          s = s.replace("/emlibs", "${RUNNER_TEMP}/emlibs")
+          s = s.replace(
+              "wget https://gmplib.org/download/gmp/gmp-6.2.1.tar.lz",
+              "curl --fail --location --retry 5 --retry-all-errors --connect-timeout 20 --output gmp-6.2.1.tar.lz https://ftp.gnu.org/gnu/gmp/gmp-6.2.1.tar.lz || curl --fail --location --retry 5 --retry-all-errors --connect-timeout 20 --output gmp-6.2.1.tar.lz https://mirrors.kernel.org/gnu/gmp/gmp-6.2.1.tar.lz"
+          )
+          p.write_text(s)
+          PY
+          ./_em_build_mpfr.sh
+          test -s "${EM_LIBS}/include/mpfr.h"
+          test -s "${EM_LIBS}/include/gmp.h"
+          test -s "${EM_LIBS}/lib/libmpfr.a"
+          test -s "${EM_LIBS}/lib/libgmp.a"
+
+      - name: Configure WebAssembly build
+        working-directory: macemu/BasiliskII/src/Unix
+        run: |
+          # Make the locally built GMP/MPFR headers and libraries visible to configure.
+          sed -i '/export LDFLAGS=/a export CPPFLAGS="$CPPFLAGS -I${EM_LIBS}/include"\nexport LDFLAGS="$LDFLAGS -L${EM_LIBS}/lib"' _emconfigure.sh
+          ./_emconfigure.sh
+
+      - name: Compile Basilisk II
+        working-directory: macemu/BasiliskII/src/Unix
+        run: |
+          source "${EMSDK}/emsdk_env.sh"
+          make -j2
+
+      - name: Verify and package runtime
+        run: |
+          cd macemu/BasiliskII/src/Unix
+          echo "Files produced by the Emscripten linker:"
+          ls -lh BasiliskII*
+          # This upstream Makefile links to the extensionless target "BasiliskII".
+          # Emscripten writes the JavaScript loader to that exact filename.
+          if [ -s BasiliskII.js ]; then
+            cp BasiliskII.js ../../../..//classic-mac-engine.js.tmp
+          elif [ -s BasiliskII ]; then
+            cp BasiliskII ../../../..//classic-mac-engine.js.tmp
+          else
+            echo "Could not find the Basilisk II JavaScript loader."
+            exit 1
+          fi
+          test -s BasiliskII.wasm
+          cd ../../../../
+          mkdir -p classic-mac-engine
+          cp classic-mac-engine.js.tmp classic-mac-engine/BasiliskII.js
+          cp macemu/BasiliskII/src/Unix/BasiliskII.wasm classic-mac-engine/
+          cp macemu/BasiliskII/COPYING classic-mac-engine/BASILISKII-LICENSE.txt
+          ls -lh classic-mac-engine/
+
+      - name: Upload Basilisk II runtime artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: classic-mac-engine
+          path: classic-mac-engine/
+          if-no-files-found: error
+          retention-days: 14

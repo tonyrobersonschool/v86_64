@@ -47,6 +47,10 @@
                     <svg viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></svg>
                     <span>Start</span>
                 </button>
+                <button id="tb_mac" class="tb" title="Open Classic Mac mode">
+                    <span aria-hidden="true" style="font-size:24px;line-height:24px"></span>
+                    <span>Classic Mac</span>
+                </button>
                 <span class="tb-sep"></span>
                 <button id="tb_export" class="tb" title="Download the machine profile" disabled>
                     <svg viewBox="0 0 24 24"><path d="M12 15V3m0 0L7.5 7.5M12 3l4.5 4.5M4 17v3h16v-3"/></svg>
@@ -67,6 +71,10 @@
                 <aside class="mgr-sidebar">
                     <div class="side-head">
                         <span>MACHINES <span id="mgr_count" class="dim"></span></span>
+                    </div>
+                    <div id="vm_categories" class="vm-categories" role="tablist" aria-label="Operating system categories">
+                        <button type="button" class="vm-category" data-category="mac" role="tab" aria-selected="false"> Mac</button>
+                        <button type="button" class="vm-category active" data-category="other" role="tab" aria-selected="true">Other Operating Systems</button>
                     </div>
                     <ul id="vm_list" role="listbox" aria-label="Machines"></ul>
                     <div class="drop-hint">
@@ -270,6 +278,20 @@
                     <tr>
                         <td><label for="hda_image">Hard disk image</label></td>
                         <td><input type="file" id="hda_image"> or <a id="hda_toggle_empty_disk">create empty hard disk</a></td>
+                    </tr>
+                    <tr>
+                        <td><label for="pc_disk_size">New PC virtual disk</label></td>
+                        <td>
+                            <select id="pc_disk_size">
+                                <option value="0">No new disk</option>
+                                <option value="128">128 MB</option>
+                                <option value="256">256 MB</option>
+                                <option value="512">512 MB</option>
+                                <option value="1024">1 GB</option>
+                                <option value="2048">2 GB</option>
+                            </select>
+                            <span class="hint">Creates a blank hard disk when no disk image is selected.</span>
+                        </td>
                     </tr>
                     <tr>
                         <td><label for="hdb_image">Second hard disk image</label></td>
