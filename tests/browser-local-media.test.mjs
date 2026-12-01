@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 
 globalThis.location = {
     href: "https://tonyrobersonschool.github.io/v86_64/",
@@ -85,4 +86,30 @@ test("v86 launch guard allows restored buffers and ordinary remote media", () =>
         cdrom: { buffer: new ArrayBuffer(8) },
         hda: { url: "https://example.com/windows-disk.img" },
     }));
+});
+
+test("every main VM launch restores and guards local media before constructing v86", async () =>
+{
+    const source = await readFile(new URL("../src/browser/main.js", import.meta.url), "utf8");
+    const restore = source.indexOf("await restore_local_media(settings)");
+    const guard = source.indexOf("assert_no_local_media_urls(settings)", restore);
+    const starter = source.indexOf("const emulator = new V86({", guard);
+
+    assert.notEqual(restore, -1, "main launch must restore browser-local media");
+    assert.ok(guard > restore, "local-media guard must run after restoration");
+    assert.ok(starter > guard, "v86 must not be constructed before the local-media guard");
+    assert.match(source, /async function start_emulation\(profile, query_args\)/);
+});
+
+test("manager launch restores saved media and blocks unresolved local placeholders", async () =>
+{
+    const source = await readFile(new URL("../src/browser/manager.js", import.meta.url), "utf8");
+    const start = source.indexOf("async function start(machine)");
+    const restore = source.indexOf("await restore_local_files(machine)", start);
+    const guard = source.indexOf("is_local_media_url(image.url)", restore);
+    const launch = source.indexOf("options.start(profile, false)", guard);
+
+    assert.ok(start >= 0 && restore > start, "manager must restore saved browser media");
+    assert.ok(guard > restore, "manager must reject unresolved local media");
+    assert.ok(launch > guard, "manager must not launch before local media validation");
 });
