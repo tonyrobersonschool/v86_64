@@ -1,6 +1,6 @@
 {
     "site_url": "https://tonyrobersonschool.github.io/v86_64/",
-    "catalogue_url": "https://v86-64.qrsnap.io/catalogue.json",
+    "catalogue_url": "",
     "bundle": [
         {
             "profile": "alpine-virt.json",
