@@ -1,10 +1,10 @@
 <!doctype html>
 <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
 
-<title>v86_64</title>
+<title>Checker’s VM</title>
 <meta name="viewport" content="width=device-width,minimum-scale=1.0,maximum-scale=1.0,user-scalable=no,interactive-widget=resizes-content">
-<meta name="description" content="Run 64-bit Linux distributions in your browser">
-<meta name="color-scheme" content="dark">
+<meta name="description" content="Create and run your own virtual computers in Checker’s VM">
+<meta name="color-scheme" content="light">
 
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
@@ -21,10 +21,10 @@
             <header class="mgr-titlebar">
                 <div class="brand">
                     <span class="brand-glyph">&#x259A;</span>
-                    <span class="glow">v86_64</span>
-                    <span class="dim">// virtual machine manager</span>
+                    <span class="glow">Checker’s VM</span>
+                    <span class="dim">Your computers, all in one place</span>
                 </div>
-                <div class="mgr-prompt">
+                <div class="mgr-prompt" hidden>
                     <span class="dim">root@v86:~#</span> <span id="mgr_clock"></span><span class="blinking-cursor">&nbsp;</span>
                 </div>
             </header>
@@ -36,16 +36,16 @@
                 </button>
                 <button id="tb_manual" class="tb" title="Configure a machine by hand from local disk images">
                     <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/><rect x="3" y="3" width="18" height="18" rx="2"/></svg>
-                    <span>New</span>
+                    <span>Custom VM</span>
                 </button>
                 <span class="tb-sep"></span>
                 <button id="tb_settings" class="tb" title="Machine settings (Ctrl+S)" disabled>
                     <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M4.9 4.9l2.1 2.1m10 10 2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg>
-                    <span>Settings</span>
+                    <span>Edit</span>
                 </button>
                 <button id="tb_start" class="tb tb-start" title="Start the selected machine (Enter)" disabled>
                     <svg viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></svg>
-                    <span>Start</span>
+                    <span>Open</span>
                 </button>
                 <span class="tb-sep"></span>
                 <button id="tb_export" class="tb" title="Download the machine profile" disabled>
@@ -54,19 +54,19 @@
                 </button>
                 <button id="tb_remove" class="tb tb-danger" title="Remove imported machine (Del)" disabled>
                     <svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3m-8 0 1 13h8l1-13"/></svg>
-                    <span>Remove</span>
+                    <span>Delete</span>
                 </button>
                 <span class="tb-spacer"></span>
                 <label class="search">
-                    <span class="dim">grep</span>
-                    <input id="mgr_search" type="search" placeholder="filter machines  [/]" autocomplete="off" spellcheck="false">
+                    
+                    <input id="mgr_search" type="search" placeholder="Find a computer…" autocomplete="off" spellcheck="false">
                 </label>
             </nav>
 
             <div class="mgr-body">
                 <aside class="mgr-sidebar">
                     <div class="side-head">
-                        <span>MACHINES <span id="mgr_count" class="dim"></span></span>
+                        <span>My computers <span id="mgr_count" class="dim"></span></span>
                     </div>
                     <ul id="vm_list" role="listbox" aria-label="Machines"></ul>
                     <div class="drop-hint">
