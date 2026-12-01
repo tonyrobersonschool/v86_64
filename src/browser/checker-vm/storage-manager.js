@@ -15,8 +15,11 @@ const DISK_STORE = "disks";
 const CHUNK_STORE = "diskChunks";
 const CHUNK_SIZE = 1024 * 1024;
 const MIN_BLOCK_SIZE = 256;
-// Keep browser memory bounded while the guest scans or reads large virtual disks.
-const MAX_CACHED_CHUNKS = 32;
+// Scale the disk read cache conservatively with the host's reported memory class.
+// navigator.deviceMemory is a privacy-rounded estimate and is not supported by every
+// browser, so unknown hosts use the safe 4 GiB baseline. Keep a hard upper bound.
+const HOST_MEMORY_GB = Number(globalThis.navigator?.deviceMemory) || 4;
+const MAX_CACHED_CHUNKS = Math.min(256, Math.max(32, Math.floor(HOST_MEMORY_GB * 8)));
 
 function request_to_promise(request) {
     return new Promise((resolve, reject) => {
@@ -201,7 +204,12 @@ export class PersistentDiskBuffer {
         const copy = data.slice();
         this.write_queue = this.write_queue.catch(() => {}).then(async () => {
             const db = await open_database();
+            const changed_chunks = [];
             let consumed = 0;
+
+            // Prepare every affected chunk before opening the transaction. IndexedDB
+            // transactions can become inactive across awaited operations, so all puts
+            // are issued together in one transaction and committed atomically.
             while(consumed < copy.byteLength) {
                 const absolute = start + consumed;
                 const index = Math.floor(absolute / CHUNK_SIZE);
@@ -209,16 +217,25 @@ export class PersistentDiskBuffer {
                 const chunk = (await this.readChunk(index)).slice();
                 const count = Math.min(copy.byteLength - consumed, CHUNK_SIZE - within);
                 chunk.set(copy.subarray(consumed, consumed + count), within);
-                const tx = db.transaction(CHUNK_STORE, "readwrite");
-                tx.objectStore(CHUNK_STORE).put({
+                changed_chunks.push({ index, chunk });
+                consumed += count;
+            }
+
+            const tx = db.transaction(CHUNK_STORE, "readwrite");
+            const store = tx.objectStore(CHUNK_STORE);
+            for(const { index, chunk } of changed_chunks) {
+                store.put({
                     key: this.id + ":" + index,
                     diskId: this.id,
                     index,
                     data: chunk.buffer,
                 });
-                await transaction_done(tx);
+            }
+            await transaction_done(tx);
+
+            // Publish the new cache contents only after IndexedDB confirms commit.
+            for(const { index, chunk } of changed_chunks) {
                 this.cacheChunk(index, chunk);
-                consumed += count;
             }
             callback?.();
         });
