@@ -105,6 +105,9 @@ function is_absolute_url(url)
  */
 export function resolve_url(url, base)
 {
+    // Checker’s VM local media names are IndexedDB lookup keys, not relative
+    // website paths. Keep them opaque so they can never become /images/local-*.iso.
+    if(typeof url === "string" && /^(?:\.\/)?local-[^/?#]*$/i.test(url)) return url.replace(/^\.\//, "");
     if(is_absolute_url(url) || !base) return url;
     return new URL(url, new URL(base, location.href)).href;
 }
