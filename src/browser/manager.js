@@ -1231,6 +1231,21 @@ export function init_manager(options)
         $("set_memory").value = $("set_memory_range").value;
         update_memory_hint();
     };
+
+    // Conservative hardware profile for Windows 9x setup. These guests can
+    // fault during SUWIN file-copy/setup when exposed to excessive RAM or
+    // newer platform features. Do not alter attached media or stored disks.
+    $("set_win9x_preset").onclick = function()
+    {
+        $("set_memory").value = "128";
+        $("set_memory_range").value = "128";
+        $("set_acpi").checked = false;
+        $("set_vram").value = "8";
+        $("set_virtio_gpu").checked = false;
+        $("set_boot_order").value = "123";
+        update_memory_hint();
+        $("set_error").textContent = "Windows 9x profile applied: 128 MiB RAM, ACPI off, standard VGA, optical-first boot. Press OK to save these settings.";
+    };
     $("set_relay_default").onchange = function()
     {
         $("set_relay").disabled = $("set_relay_default").checked;
