@@ -6,6 +6,7 @@ import { log_data, LOG_LEVEL, set_log_level } from "../log.js";
 import * as iso9660 from "../iso9660.js";
 import { init_manager } from "./manager.js";
 import { load_catalogue, normalize_profile } from "./machines.js";
+import { restore_local_media, assert_no_local_media_urls } from "./local-media.js";
 
 
 const ON_LOCALHOST = !location.hostname.endsWith("copy.sh");
@@ -437,7 +438,7 @@ if(document.readyState === "complete")
 // - the user clicked on a profile
 // - the ?profile= query parameter specified a valid profile
 // - the ?profile= query parameter was set to "custom" and at least one disk image was given
-function start_emulation(profile, query_args)
+async function start_emulation(profile, query_args)
 {
     for(const dialog of document.querySelectorAll("dialog[open]"))
     {
@@ -779,6 +780,21 @@ function start_emulation(profile, query_args)
     // guest RAM above 3 GiB needs the mem64 build
     const mem64 = settings.memory_size > 3 * 1024 * 1024 * 1024;
     const wasm_file = (mem64 ? "v86-mem64" : "v86") + (DEBUG ? "-debug" : "") + ".wasm";
+
+    // Manager launches already supply restored File/Blob objects. Direct/custom
+    // query launches can still contain local-* identifiers, so resolve those
+    // from IndexedDB here as the final boundary before v86 sees the config.
+    try
+    {
+        await restore_local_media(settings);
+        assert_no_local_media_urls(settings);
+    }
+    catch(error)
+    {
+        console.error("Checker’s VM local media restore failed:", error);
+        alert("VM could not start because local media was not restored. " + error.message);
+        return;
+    }
 
     const emulator = new V86({
         wasm_path: "build/" + wasm_file + query_append(),
