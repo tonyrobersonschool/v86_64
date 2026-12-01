@@ -32,6 +32,12 @@ const site_url = (process.env.V86_SITE_URL || site.site_url).replace(/\/?$/, "/"
 
 const FILES = [
     "v86.css",
+    "classic-mac-boot-test.html",
+    "classic-mac-boot-worker.js",
+    "classic-mac-engine/BasiliskII.js",
+    "classic-mac-engine/BasiliskII.wasm",
+    "classic-mac-engine/BASILISKII-LICENSE.txt",
+    "THIRD_PARTY_LICENSES/INFINITE-MAC-APACHE-2.0.txt",
     "build/v86_all.js",
     "build/libv86.js",
     "build/v86.wasm",
@@ -46,7 +52,7 @@ const FILES = [
     "icons/icon-192.png",
     "icons/icon-512.png",
 ];
-const REQUIRED = new Set(["v86.css", "build/v86_all.js", "build/libv86.js", "build/v86.wasm", "bios/seabios.bin", "bios/vgabios.bin"]);
+const REQUIRED = new Set(["v86.css", "classic-mac-boot-test.html", "classic-mac-boot-worker.js", "classic-mac-engine/BasiliskII.js", "classic-mac-engine/BasiliskII.wasm", "build/v86_all.js", "build/libv86.js", "build/v86.wasm", "bios/seabios.bin", "bios/vgabios.bin"]);
 
 fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(out, { recursive: true });
@@ -105,7 +111,7 @@ if(bundled_profiles.length)
 const escape = s => String(s).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
 
 // Open Graph / Twitter card tags for a page published at url
-function card_tags({ url, title, description, image, image_alt, site_name = "v86_64" })
+function card_tags({ url, title, description, image, image_alt, site_name = "Checker’s VM" })
 {
     const image_url = image && new URL(image, site_url).href;
     const image_type = image && (/\.png$/i.test(image) ? "image/png" : "image/jpeg");
@@ -157,7 +163,7 @@ const head = [
     `<meta name="v86-catalogue" content="${escape(catalogues.join(" "))}">`,
     card_tags({ url: site_url, title: site.title, description: site.description,
                 image: has_image && site.image, image_alt: site.image_alt }),
-    `<meta name="theme-color" content="#04070a">`,
+    `<meta name="theme-color" content="#f4f1eb">`,
 ].join("\n");
 
 let html = fs.readFileSync(path.join(root, "index.html"), "utf8");
