@@ -1,6 +1,11 @@
 name: Build QEMU Wasm engine
 
 on:
+  push:
+    branches: [checkers-vm-qemu-engine]
+    paths:
+      - '.github/workflows/qemu-wasm.yml'
+      - 'qemu/**'
   workflow_dispatch:
 
 permissions:
