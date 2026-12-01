@@ -1,6 +1,6 @@
 {
-    "name": "v86_64",
-    "short_name": "v86_64",
+    "name": "Checker’s VM",
+    "short_name": "Checker’s VM",
     "start_url": "/v86/",
     "display": "standalone",
     "icons": [
