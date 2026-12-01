@@ -1468,3 +1468,69 @@ input[type=file]{color:#66736c}input[type=file]::file-selector-button{color:#354
 .win-title{color:#29343b;background:#f1eee8;border-bottom:1px solid #e4ded3}.win-body{color:#45535a}.win-buttons{border-top:1px solid #e4ded3}
 .win-tab.active{color:#29343b;background:#e8eeea;border-color:#cbd8d1}.toast{border-radius:12px;box-shadow:0 8px 25px rgba(30,30,25,.12)}
 @media(max-width:760px){body{padding:0}#manager{height:100dvh;min-height:0;border-radius:0;border:0}.mgr-titlebar{padding:14px 16px}.brand{font-size:18px}.mgr-toolbar{padding:10px;gap:6px}.mgr-body{min-height:0}.mgr-sidebar{min-width:112px}.mgr-details{padding:14px}.mgr-status{display:none}}
+
+
+/* Final palette correction: remove the green/terminal visual language. */
+:root {
+    --bg: #f3f4f6;
+    --bg-1: #fafbfc;
+    --bg-2: #ffffff;
+    --bg-3: #edf0f4;
+    --line: #e1e5eb;
+    --line-2: #cfd6df;
+    --fg: #27313d;
+    --dim: #788391;
+    --green: #647b98;
+    --green-2: #526985;
+    --cyan: #647b98;
+    --amber: #a98250;
+    --red: #b56a67;
+    --glow: none;
+    color-scheme: light;
+}
+body, #manager, .mgr-body, .mgr-details { background: #f3f4f6 !important; color: #27313d !important; }
+#manager { border-color: #e1e5eb !important; box-shadow: 0 12px 36px rgba(35,45,60,.07) !important; }
+.mgr-titlebar, .mgr-toolbar, .mgr-sidebar, .mgr-status { background: #fafbfc !important; border-color: #e1e5eb !important; }
+.brand, .brand-glyph, .brand .dim, .details-title h2, .glow { color: #27313d !important; text-shadow: none !important; }
+.brand-glyph { color: #647b98 !important; }
+button, .file-button, .tb {
+    color: #354254 !important;
+    background: #ffffff !important;
+    border: 1px solid #dce2e9 !important;
+    box-shadow: none !important;
+}
+button:hover:not(:disabled), .file-button:hover {
+    color: #26364b !important;
+    background: #edf1f6 !important;
+    border-color: #bfcbd9 !important;
+}
+.tb-start, .big-start, .tb-start:hover:not(:disabled), .big-start:hover {
+    color: #ffffff !important;
+    background: #647b98 !important;
+    border-color: #647b98 !important;
+}
+.tb-start:hover:not(:disabled), .big-start:hover { background: #526985 !important; }
+.vm-item.selected, .win-tab.active {
+    background: #e9eef5 !important;
+    border-color: #cbd6e3 !important;
+    box-shadow: none !important;
+}
+.vm-item-name, .detail-rows dd, .win-body { color: #354254 !important; }
+.vm-item-sub, .details-subtitle, .hint, .dim, .detail-rows dt { color: #788391 !important; }
+.vm-dot-ok, .vm-dot-probing, .vm-dot-missing {
+    background: #8796a8 !important;
+    box-shadow: none !important;
+}
+.detail-box, .win, dialog.win {
+    background: #ffffff !important;
+    border-color: #e1e5eb !important;
+    box-shadow: 0 8px 28px rgba(35,45,60,.07) !important;
+}
+.detail-head, .side-head { color: #526985 !important; }
+input[type=checkbox], input[type=range] { accent-color: #647b98 !important; }
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, a:focus-visible {
+    outline-color: #8298b3 !important;
+}
+.win-title { background: #f3f5f8 !important; color: #27313d !important; }
+.win-tab.active { color: #354254 !important; }
+.toast { box-shadow: 0 8px 25px rgba(35,45,60,.12) !important; }
