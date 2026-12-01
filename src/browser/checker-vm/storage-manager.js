@@ -40,7 +40,7 @@ let database_promise;
 function open_database() {
     if(database_promise) return database_promise;
     database_promise = new Promise((resolve, reject) => {
-        if(!globalThis.globalThis.indexedDB) {
+        if(!globalThis.indexedDB) {
             reject(new Error("IndexedDB is unavailable in this browser."));
             return;
         }
@@ -137,7 +137,10 @@ export class PersistentDiskBuffer {
         const metadata = await request_to_promise(tx.objectStore(DISK_STORE).get(this.id));
         if(!metadata) throw new Error("Virtual disk not found: " + this.id);
         this.metadata = metadata;
-        this.byteLength = metadata.byteLength;
+        this.byteLength = Number(metadata.byteLength ?? metadata.byte_length);
+        if(!Number.isSafeInteger(this.byteLength) || this.byteLength <= 0) {
+            throw new Error("Virtual disk metadata has no valid capacity.");
+        }
         this.onload?.({ buffer: undefined });
     }
 
