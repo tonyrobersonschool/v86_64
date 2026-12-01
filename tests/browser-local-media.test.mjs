@@ -6,7 +6,7 @@ globalThis.location = {
     href: "https://tonyrobersonschool.github.io/v86_64/",
 };
 
-const { resolve_url, normalize_profile } = await import("../src/browser/machines.js");
+const { resolve_url, normalize_profile, save_imported, load_imported } = await import("../src/browser/machines.js");
 const { local_media_id, assert_no_local_media_urls } = await import("../src/browser/local-media.js");
 
 test("local ISO identifiers never become GitHub Pages URLs", () =>
@@ -112,4 +112,56 @@ test("manager launch restores saved media and blocks unresolved local placeholde
     assert.ok(start >= 0 && restore > start, "manager must restore saved browser media");
     assert.ok(guard > restore, "manager must reject unresolved local media");
     assert.ok(launch > guard, "manager must not launch before local media validation");
+});
+
+
+test("imported VM profiles are written and read back from browser storage", () =>
+{
+    const values = new Map();
+    globalThis.window = {
+        localStorage: {
+            setItem(key, value) { values.set(key, value); },
+            getItem(key) { return values.get(key) || null; },
+        },
+    };
+    const profile = {
+        schema: "v86-machine/1",
+        id: "manual-test-vm",
+        name: "Manual Test VM",
+        os: { family: "Other", distro: "Custom", arch: "x86" },
+        media: { hda: { url: "local-manual-test-vm-hda.img" } },
+    };
+    save_imported([profile]);
+    assert.deepEqual(load_imported(), [profile]);
+});
+
+test("profile persistence errors are surfaced instead of silently ignored", () =>
+{
+    globalThis.window = {
+        localStorage: {
+            setItem() { throw new Error("storage quota exceeded"); },
+            getItem() { return null; },
+        },
+    };
+    assert.throws(() => save_imported([]), /storage quota exceeded/);
+});
+
+test("manual Add dialog exposes a separate Save to VM List action", async () =>
+{
+    const source = await fs_read_file(new URL("../src/browser/manager.js", import.meta.url), "utf8");
+    assert.match(source, /manual_save_vm/);
+    assert.match(source, /async function save_manual_machine\(\)/);
+    assert.match(source, /media_library\.put\(file, "manual-" \+ type\)/);
+    assert.match(source, /import_profiles\(\[profile\]\)/);
+});
+
+test("Save State pauses the VM and resumes it after success or failure", async () =>
+{
+    const source = await fs_read_file(new URL("../src/browser/main.js", import.meta.url), "utf8");
+    const handler = source.indexOf('$("save_state").onclick = async function()');
+    const stop = source.indexOf("await emulator.stop()", handler);
+    const snapshot = source.indexOf("await emulator.save_state()", stop);
+    const resume = source.indexOf("emulator.run()", snapshot);
+    assert.ok(handler >= 0 && stop > handler && snapshot > stop && resume > snapshot);
+    assert.match(source.slice(handler, source.indexOf('$("load_state").onclick', handler)), /finally/);
 });
