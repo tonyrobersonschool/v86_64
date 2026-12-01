@@ -337,13 +337,13 @@ function storage_get(key, fallback)
 
 function storage_set(key, value)
 {
-    try
+    const serialized = JSON.stringify(value);
+    // Do not hide quota/security failures: callers must not report a VM as saved
+    // unless the browser accepted the write and the exact value can be read back.
+    window.localStorage.setItem(key, serialized);
+    if(window.localStorage.getItem(key) !== serialized)
     {
-        window.localStorage.setItem(key, JSON.stringify(value));
-    }
-    catch(e)
-    {
-        console.warn("Could not save to localStorage", e);
+        throw new Error("Browser storage did not confirm the saved data.");
     }
 }
 
