@@ -1020,6 +1020,9 @@ export function init_manager(options)
         $("set_description").value = str(p["description"]);
         $("set_memory").value = memory_mb(p);
         $("set_memory_range").value = Math.min(16384, memory_mb(p));
+        const os_info = p["os"] || {};
+        const legacy_profile_name = [p["id"], p["name"], os_info["family"], os_info["distro"], os_info["version"]].map(str).join(" ");
+        $("win95_compat_field").hidden = !/windows[\s_-]*95|win95/i.test(legacy_profile_name);
         $("set_acpi").checked = !!m["acpi"];
         const order = parse_boot_order(m["boot_order"]).toString(16);
         $("set_boot_order").value = Array.from($("set_boot_order").options).some(o => o.value === order) ? order : "0";
@@ -1182,6 +1185,14 @@ export function init_manager(options)
         tab.onclick = () => show_settings_tab(tab.dataset["tab"]);
     }
 
+    $("set_win95_compat").onclick = function()
+    {
+        $("set_acpi").checked = false;
+        $("set_memory").value = "64";
+        $("set_memory_range").value = "64";
+        update_memory_hint();
+        $("set_error").textContent = "Windows 95 compatibility defaults applied to this form. Click Save to store them.";
+    };
     $("set_memory").oninput = function()
     {
         $("set_memory_range").value = $("set_memory").value;

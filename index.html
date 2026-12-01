@@ -180,6 +180,13 @@
                         </label>
                         <label class="field"><span>Enable ACPI</span><input id="set_acpi" type="checkbox"></label>
                         <label class="field"><span>Floppy controller drives</span><input id="set_floppy" type="checkbox"></label>
+                        <div class="field" id="win95_compat_field" hidden>
+                            <span>Legacy compatibility</span>
+                            <div>
+                                <button id="set_win95_compat" type="button">Apply Windows 95 setup defaults</button>
+                                <div class="hint">Disables ACPI and sets RAM to 64 MiB. This changes the unsaved form; click Save to keep it. It is a compatibility workaround to test, not a guaranteed fix.</div>
+                            </div>
+                        </div>
                     </div>
                     <div data-pane="display" hidden>
                         <h4>Display</h4>
