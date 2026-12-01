@@ -1645,7 +1645,7 @@ export function init_manager(options)
     manual_save_button.onclick = save_manual_machine;
     $("start_emulation").parentNode.insertBefore(manual_save_button, $("start_emulation"));
     $("tb_start").onclick = () => start(selected);
-    $(\"tb_classic_mac\").onclick = () => { window.location.href = \"classic-mac-boot-test.html\"; };
+    $("tb_classic_mac").onclick = () => { window.location.href = "classic-mac-boot-test.html"; };
     $("tb_settings").onclick = () => open_settings(selected);
     $("tb_export").onclick = () => selected && export_machine(selected);
     $("tb_remove").onclick = () => remove_machine(selected);
