@@ -34,6 +34,7 @@ const FILES = [
     "_headers",
     "v86.css",
     "classic-mac-boot-test.html",
+    "coi-serviceworker.js",
     "classic-mac-boot-worker.js",
     "classic-mac-engine/BasiliskII.js",
     "classic-mac-engine/BasiliskII.wasm",
@@ -173,7 +174,21 @@ html = html
     .replace(/<title>[^<]*<\/title>/, `<title>${escape(site.title)}</title>`)
     .replace(/<meta name="description" content="[^"]*">/, `<meta name="description" content="${escape(site.description)}">`)
     .replace('<link rel="manifest"', head + "\n\n<link rel=\"manifest\"");
+
 fs.writeFileSync(path.join(out, "index.html"), html);
+
+// GitHub Pages cannot configure COOP/COEP response headers. A same-origin
+// service worker adds them to navigations so WebAssembly can use SharedArrayBuffer.
+const isolationBootstrap = '<script>(async function(){if(!("serviceWorker" in navigator))return;try{await navigator.serviceWorker.register(new URL("./coi-serviceworker.js",document.baseURI),{scope:"./"});await navigator.serviceWorker.ready;if(window.crossOriginIsolated){try{sessionStorage.removeItem("checkers-vm-coi-reload")}catch(_){}return}let alreadyReloaded=false;try{alreadyReloaded=sessionStorage.getItem("checkers-vm-coi-reload")==="1";if(!alreadyReloaded)sessionStorage.setItem("checkers-vm-coi-reload","1")}catch(_){alreadyReloaded=true}if(!alreadyReloaded)location.reload()}catch(error){console.error("Checker VM isolation bootstrap failed:",error)}})();</script>';
+for (const page of ["index.html", "classic-mac-boot-test.html"]) {
+    const target = path.join(out, page);
+    if (!fs.existsSync(target)) continue;
+    const source = fs.readFileSync(target, "utf8");
+    if (!source.includes("checkers-vm-coi-reload")) {
+        fs.writeFileSync(target, source.replace("</head>", isolationBootstrap + "\n</head>"));
+    }
+}
+
 
 const manifest = JSON.parse(fs.readFileSync(path.join(root, "manifest.json"), "utf8"));
 manifest.start_url = "./";
