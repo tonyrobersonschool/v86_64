@@ -519,7 +519,7 @@ export function init_manager(options)
 
         // terminal preview
         const term = el("div", "term-preview");
-        const lines = [["$ ", "v86 inspect " + p["id"]]];
+        const lines = [["", "System overview"]];
         lines.push(["  ", "arch    " + (str(os["arch"]) || "x86") + (str(os["arch"]).includes("64") ? " (long mode)" : "")]);
         const boot = p["media"]["bzimage"] ? "direct kernel boot" : p["media"]["cdrom"] ? "cdrom (el torito)" : p["media"]["hda"] ? "hard disk" : p["media"]["fda"] ? "floppy" : "custom";
         lines.push(["  ", "boot    " + boot]);
@@ -1428,7 +1428,7 @@ export function init_manager(options)
                     machine: {
                         memory_mb: template.suggestedMemoryMiB,
                         vram_mb: 8,
-                        acpi: template.family === "windows",
+                        acpi: template.id === "windows-95" ? false : template.family === "windows",
                         boot_order: floppy ? (iso ? "cd,fd,hd" : "fd,cd,hd") : (iso ? "cd,hd" : "hd"),
                         floppy_drives: !!floppy,
                         net_device_type: "ne2k",
