@@ -164,11 +164,11 @@ export function init_manager(options)
             let name = file_name_of(item.url).replace(/^local-/, "");
             if(item.type === "hda" || item.type === "hdb")
             {
-                name = name.replace(/-disk\\.(?:img|ima|raw)$/i, "");
+                name = name.replace(/-disk\.(?:img|ima|raw)$/i, "");
             }
             else
             {
-                name = name.replace(/\\.[^.]+$/, "");
+                name = name.replace(/\.[^.]+$/, "");
             }
             if(name && !ids.includes(name)) ids.push(name);
         }
