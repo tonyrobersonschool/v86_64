@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { readFile as fsReadFile } from "node:fs/promises";
 
 globalThis.location = {
     href: "https://tonyrobersonschool.github.io/v86_64/",
@@ -90,7 +90,7 @@ test("v86 launch guard allows restored buffers and ordinary remote media", () =>
 
 test("every main VM launch restores and guards local media before constructing v86", async () =>
 {
-    const source = await readFile(new URL("../src/browser/main.js", import.meta.url), "utf8");
+    const source = await fsReadFile(new URL("../src/browser/main.js", import.meta.url), "utf8");
     const restore = source.indexOf("await restore_local_media(settings)");
     const guard = source.indexOf("assert_no_local_media_urls(settings)", restore);
     const starter = source.indexOf("const emulator = new V86({", guard);
