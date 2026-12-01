@@ -1568,10 +1568,46 @@ function init_ui(profile, settings, emulator)
 
     $("save_state").onclick = async function()
     {
-        const result = await emulator.save_state();
-        dump_file(result, "v86state.bin");
-
-        $("save_state").blur();
+        const button = $("save_state");
+        const was_running = emulator.is_running();
+        button.disabled = true;
+        button.textContent = "Saving…";
+        try
+        {
+            // Pause guest execution so the snapshot is taken from a stable point
+            // and cannot race ongoing device activity.
+            if(was_running) await emulator.stop();
+            const result = await emulator.save_state();
+            if(!result || !result.byteLength)
+            {
+                throw new Error("The emulator returned an empty snapshot.");
+            }
+            dump_file(result, "v86state.bin");
+        }
+        catch(error)
+        {
+            console.error("Checker’s VM snapshot failed:", error);
+            alert("Could not save the VM state. The VM disk has not been deleted or changed. " +
+                (error && error.message ? error.message : String(error)));
+        }
+        finally
+        {
+            if(was_running)
+            {
+                try
+                {
+                    emulator.run();
+                }
+                catch(error)
+                {
+                    console.error("Could not resume the VM after saving its state:", error);
+                    alert("The VM was paused after the save attempt and could not be resumed. Use the Run button to continue.");
+                }
+            }
+            button.disabled = false;
+            button.textContent = "Save state";
+            button.blur();
+        }
     };
 
     $("load_state").onclick = async function()
