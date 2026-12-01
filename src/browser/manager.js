@@ -665,6 +665,18 @@ export function init_manager(options)
             }
         }
 
+        // Never pass a browser-local placeholder URL through to v86. If the
+        // IndexedDB restore did not provide its actual file/buffer, stop here.
+        for(const type of ["cdrom", "hda", "hdb", "fda", "fdb"])
+        {
+            const image = profile[type];
+            if(image && is_local_media_url(image.url))
+            {
+                toast("Saved local " + media_label(type) + " was not restored from browser storage. Reopen the VM's storage settings and reattach it; no remote placeholder will be downloaded.", "error");
+                return;
+            }
+        }
+
         for(const dialog of document.querySelectorAll("dialog[open]"))
         {
             dialog.close();
@@ -1535,9 +1547,10 @@ export function init_manager(options)
         const machine = wanted && machines.find(m => m.id === wanted);
         if(machine)
         {
-            // started from a link: boot straight away
+            // Link-based startup must use the same IndexedDB restore path as
+            // the normal Start button; otherwise local-* media becomes a Pages URL.
             selected = machine;
-            options.start(normalize_profile(machine.raw, image_base), true);
+            start(machine);
             return true;
         }
         if(wanted && wanted !== "custom")
