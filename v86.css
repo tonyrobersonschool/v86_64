@@ -1435,3 +1435,36 @@ dialog::backdrop {
     z-index: 2;
     position: relative;
 }
+
+:root{--bg:#f4f1eb;--bg-1:#fbfaf7;--bg-2:#fff;--bg-3:#eeeae2;--line:#e4ded3;--line-2:#d4ccbf;--fg:#29343b;--dim:#748078;--green:#617f78;--green-2:#4e6d65;--cyan:#557b86;--amber:#a77b42;--red:#b45d57;--mono:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;--glow:none;color-scheme:light}
+body{background:#f4f1eb;color:var(--fg);font-family:var(--mono);font-size:14px;padding:18px}
+a{color:#557b86}a:hover{color:#395e68;text-shadow:none}::selection{background:#d8e3df;color:#29343b}
+#manager{border:1px solid #e4ded3;border-radius:18px;background:#fbfaf7;box-shadow:0 12px 40px rgba(55,48,38,.08)}#manager::after{display:none}
+.mgr-titlebar{padding:18px 22px;background:#fbfaf7;border-bottom:1px solid var(--line)}
+.brand{color:#29343b;font-size:20px;letter-spacing:-.02em}.brand-glyph{color:#617f78;text-shadow:none}.brand .dim{color:#748078;font-size:13px}
+.mgr-toolbar{gap:8px;padding:12px 16px;background:#f7f5f0;border-bottom:1px solid var(--line);flex-wrap:wrap}
+button,.file-button{color:#354149;background:#fff;border:1px solid #ded8ce;border-radius:10px;padding:8px 12px;box-shadow:none;transition:background .15s,border-color .15s}
+button:hover:not(:disabled),.file-button:hover{color:#29343b;background:#f0eee8;border-color:#bfc9c3;box-shadow:none}button:active:not(:disabled){background:#e9e6de}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:2px solid #8ca69c;outline-offset:2px}
+.tb{min-height:42px;padding:7px 12px;border-radius:10px;color:#45535a}.tb svg{stroke:currentColor}
+.tb-start,.big-start{color:#fff!important;background:#617f78!important;border-color:#617f78!important}.tb-start:hover:not(:disabled),.big-start:hover{color:#fff!important;background:#4e6d65!important;border-color:#4e6d65!important}
+.tb-danger{color:#9b514c}.tb-danger:hover:not(:disabled){color:#9b514c!important;background:#f7eae7!important;border-color:#d7aaa4!important;box-shadow:none!important}
+.mgr-body,.mgr-details{background:#fbfaf7}.mgr-sidebar{background:#f7f5f0;border-right:1px solid var(--line)}
+.side-head{color:#59665f;border-bottom:1px solid var(--line);letter-spacing:.02em;font-size:12px}
+.vm-item{border-radius:10px;margin:3px 8px;padding:10px}.vm-item.selected{background:#e8eeea;border-color:#cbd8d1;box-shadow:none}
+.vm-item-name{color:#29343b;font-weight:650}.vm-item-sub{color:#77827b}.vm-badge{border-radius:10px;box-shadow:none}
+.vm-dot-ok{background:#8da99c;box-shadow:none}.vm-dot-probing{background:#c5a66f;box-shadow:none}.vm-dot-missing{background:#c47b72;box-shadow:none}
+.mgr-details{padding:22px}.details-title h2,.glow{color:#29343b;text-shadow:none}.details-subtitle,.hint,.dim{color:#748078}
+.term-preview{display:none!important}.detail-grid{gap:14px}
+.detail-box{background:#fff;border:1px solid #e8e2d8;border-radius:14px;box-shadow:0 2px 8px rgba(55,48,38,.025)}
+.detail-head{color:#53665f;letter-spacing:0;text-transform:none;font-size:14px}.detail-rows dt{color:#7b857e}.detail-rows dd{color:#354149}
+.details-warning{background:#fbf3e7;color:#80643c;border:1px solid #ead8bb;border-radius:12px}
+.mgr-status{background:#f7f5f0;color:#77827b;border-top:1px solid var(--line)}.mgr-links{display:none}#mgr_status{font-size:12px}
+.search input{border-radius:10px;background:#fff;border-color:#ded8ce;padding:8px 10px}
+input[type=text],input[type=url],input[type=search],input[type=number],select,textarea{color:#29343b;background:#fff;border:1px solid #d8d2c8;border-radius:9px;padding:8px 10px}
+input[type=checkbox],input[type=range]{accent-color:#617f78}
+input[type=file]{color:#66736c}input[type=file]::file-selector-button{color:#354149;background:#f1eee8;border:1px solid #ded8ce;border-radius:8px}
+.win,dialog.win{color:#29343b;background:#fbfaf7;border:1px solid #ded8ce;border-radius:16px;box-shadow:0 20px 70px rgba(38,34,28,.2)}
+.win-title{color:#29343b;background:#f1eee8;border-bottom:1px solid #e4ded3}.win-body{color:#45535a}.win-buttons{border-top:1px solid #e4ded3}
+.win-tab.active{color:#29343b;background:#e8eeea;border-color:#cbd8d1}.toast{border-radius:12px;box-shadow:0 8px 25px rgba(30,30,25,.12)}
+@media(max-width:760px){body{padding:0}#manager{height:100dvh;min-height:0;border-radius:0;border:0}.mgr-titlebar{padding:14px 16px}.brand{font-size:18px}.mgr-toolbar{padding:10px;gap:6px}.mgr-body{min-height:0}.mgr-sidebar{min-width:112px}.mgr-details{padding:14px}.mgr-status{display:none}}
