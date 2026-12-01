@@ -165,6 +165,6 @@ test("Save State pauses the VM and resumes it after success or failure", async (
     assert.ok(handler >= 0 && stop > handler && snapshot > stop && resume > snapshot);
     const save_handler = source.slice(handler, source.indexOf('$("load_state").onclick', handler));
     assert.match(save_handler, /progress\s*=>/);
-    assert.match(save_handler, /Saving…\s*["+]\s*percent/);
+    assert.match(save_handler, /button\.textContent = "Saving… " \+ percent/);
     assert.match(save_handler, /finally/);
 });
