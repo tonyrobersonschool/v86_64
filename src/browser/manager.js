@@ -151,6 +151,15 @@ export function init_manager(options)
         globalThis.localStorage.setItem(LOCAL_MEDIA_KEY, JSON.stringify(refs));
     }
 
+    // Template media URLs are identifiers for browser-local IndexedDB records,
+    // not files hosted under the site's images/ directory.
+    function has_saved_local_media(machine, type)
+    {
+        const refs = read_local_media_refs()[machine.id] || {};
+        const ref = refs[type];
+        return !!(ref && (ref.mediaId || ref.diskId));
+    }
+
     async function restore_local_files(machine)
     {
         if(local_files.has(machine.id)) return local_files.get(machine.id);
@@ -250,7 +259,7 @@ export function init_manager(options)
         let state = "ok";
         for(const m of media_of(machine))
         {
-            if(local[m.type]) continue;
+            if(local[m.type] || has_saved_local_media(machine, m.type)) continue;
             const result = machine.probes && machine.probes[m.url];
             if(!result) return "probing";
             if(!result.ok) state = "missing";
@@ -265,6 +274,7 @@ export function init_manager(options)
             const probes = machine.probes = machine.probes || {};
             for(const m of media_of(machine))
             {
+                if(has_saved_local_media(machine, m.type)) continue;
                 if(probes[m.url]) continue;
                 probe(m.url).then(result =>
                 {
