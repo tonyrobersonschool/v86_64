@@ -384,8 +384,7 @@ export function init_manager(options)
             if(machine_state(machine) === "ok") online++;
         }
         $("mgr_count").textContent = `[${machines.length}]`;
-        set_status(`${online}/${machines.length} machines ready  ::  images ${image_base}  ::  ` +
-            `mem64 ${has_mem64 ? "available" : "unavailable"}  ::  ${navigator.hardwareConcurrency || "?"} host threads`);
+        set_status(`${online} of ${machines.length} computers ready`);
     }
 
     // ---- list ----
@@ -460,8 +459,7 @@ export function init_manager(options)
         $("tb_settings").disabled = !has;
         $("tb_export").disabled = !has;
         $("tb_remove").disabled = !has;
-        $("tb_remove").title = has && selected.source !== "imported" ?
-            "Served machines can't be removed (edits can be reverted in Settings)" : "Remove imported machine";
+        $("tb_remove").title = has ? "Remove this computer from the list" : "Select a computer first";
     }
 
     // ---- details ----
@@ -1474,15 +1472,15 @@ export function init_manager(options)
                 const local = {};
                 if(iso)
                 {
-                    Object.defineProperty(profile["media"], "cdrom", { value: { url: "local-" + id + ".iso", async: true }, enumerable: true, configurable: true, writable: true });
+                    profile["media"]["cdrom"] = { url: "local-" + id + ".iso", async: true };
                     local.cdrom = iso;
                 }
                 if(floppy)
                 {
-                    Object.defineProperty(profile["media"], "fda", { value: { url: "local-" + id + ".img" }, enumerable: true, configurable: true, writable: true });
+                    profile["media"]["fda"] = { url: "local-" + id + ".img" };
                     local.fda = floppy;
                 }
-                Object.defineProperty(profile["media"], "hda", { value: { url: "local-" + id + "-disk.img", size: disk_size * 1024 * 1024 * 1024, async: true }, enumerable: true, configurable: true, writable: true });
+                profile["media"]["hda"] = { url: "local-" + id + "-disk.img", size: disk_size * 1024 * 1024 * 1024, async: true };
                 const errors = validate_profile(profile);
                 if(errors.length)
                 {
@@ -1623,6 +1621,11 @@ export function init_manager(options)
     template_button.title = "Add a computer from a ready-made template";
     $("tb_manual").parentNode.insertBefore(template_button, $("tb_manual"));
     template_button.onclick = open_templates;
+    const restore_button = el("button", "tb", "Restore built-in VMs");
+    restore_button.type = "button";
+    restore_button.title = "Show built-in computers that were hidden from this browser";
+    restore_button.onclick = () => { write_hidden_served([]); toast("Built-in computers restored", "ok"); refresh(true); };
+    template_button.parentNode.insertBefore(restore_button, template_button.nextSibling);
     $("tb_manual").onclick = () => $("manual_dialog").showModal();
     $("manual_cancel").onclick = () => $("manual_dialog").close();
     const manual_save_button = el("button", "ghost", "Save to VM List");
