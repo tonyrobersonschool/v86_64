@@ -1535,12 +1535,12 @@ export function init_manager(options)
                 }
                 create.disabled = true;
                 create.textContent = "Creating…";
-                const createdDiskIds = [];
-                const createdMediaIds = [];
+                const created_disk_ids = [];
+                const created_media_ids = [];
                 try
                 {
                     const disk = await create_virtual_disk({ name: template.name + " virtual disk", size_gib: disk_size });
-                    createdDiskIds.push(disk.id);
+                    created_disk_ids.push(disk.id);
                     local.hda = await open_virtual_disk(disk.id);
                     local.hda.onerror = (error, operation) => toast(
                         "Virtual disk " + operation + " failed. Stop this VM before continuing; the disk operation was not confirmed as successful. " +
@@ -1552,26 +1552,26 @@ export function init_manager(options)
                     if(iso)
                     {
                         const media = await media_library.put(iso, "installer-iso");
-                        createdMediaIds.push(media.id);
+                        created_media_ids.push(media.id);
                         refs[id].cdrom = { mediaId: media.id };
                     }
                     if(floppy)
                     {
                         const media = await media_library.put(floppy, "installer-floppy");
-                        createdMediaIds.push(media.id);
+                        created_media_ids.push(media.id);
                         refs[id].fda = { mediaId: media.id };
                     }
                     if(second_floppy)
                     {
                         const media = await media_library.put(second_floppy, "installer-floppy");
-                        createdMediaIds.push(media.id);
+                        created_media_ids.push(media.id);
                         refs[id].fdb = { mediaId: media.id };
                     }
                     refs[id].hda = { diskId: disk.id };
                     if(second_disk_size !== null)
                     {
                         const second_disk = await create_virtual_disk({ name: template.name + " second virtual disk", size_gib: second_disk_size });
-                        createdDiskIds.push(second_disk.id);
+                        created_disk_ids.push(second_disk.id);
                         local.hdb = await open_virtual_disk(second_disk.id);
                         local.hdb.onerror = local.hda.onerror;
                         refs[id].hdb = { diskId: second_disk.id };
@@ -1584,13 +1584,13 @@ export function init_manager(options)
                 }
                 catch(error)
                 {
-                    for(const diskId of createdDiskIds)
+                    for(const disk_id of created_disk_ids)
                     {
-                        try { await delete_virtual_disk(diskId); } catch(cleanupError) { console.error("Could not clean up failed template disk", cleanupError); }
+                        try { await delete_virtual_disk(disk_id); } catch(cleanupError) { console.error("Could not clean up failed template disk", cleanupError); }
                     }
-                    for(const mediaId of createdMediaIds)
+                    for(const media_id of created_media_ids)
                     {
-                        try { await media_library.remove(mediaId); } catch(cleanupError) { console.error("Could not clean up failed template media", cleanupError); }
+                        try { await media_library.remove(media_id); } catch(cleanupError) { console.error("Could not clean up failed template media", cleanupError); }
                     }
                     const refs = read_local_media_refs();
                     delete refs[id];
