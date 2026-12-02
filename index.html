@@ -139,6 +139,19 @@
             </div>
         </dialog>
 
+        <dialog id="macintosh_dialog" class="win win-wide macintosh-dialog">
+            <div class="win-title">Checker’s VM · Macintosh Systems</div>
+            <div class="win-body">
+                <p class="macintosh-intro">Choose a Macintosh family. Classic 68k support keeps its existing Basilisk II engine; PowerPC and Intel systems will use the QEMU path when their browser runtimes and boot configurations are ready.</p>
+                <div id="macintosh_profiles" class="mac-profile-grid"></div>
+                <iframe id="macintosh_frame" title="Classic Macintosh emulator" hidden></iframe>
+            </div>
+            <div class="win-buttons">
+                <span class="tb-spacer"></span>
+                <button id="macintosh_close" class="ghost">Close</button>
+            </div>
+        </dialog>
+
         <dialog id="settings_dialog" class="win win-wide">
             <div class="win-title" id="settings_title">Edit VM</div>
             <div class="settings-layout">
