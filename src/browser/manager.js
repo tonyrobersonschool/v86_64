@@ -1468,7 +1468,9 @@ export function init_manager(options)
                         memory_mb: template.suggestedMemoryMiB,
                         vram_mb: 8,
                         acpi: template.family === "windows",
-                        boot_order: floppy ? (iso ? "cd,fd,hd" : "fd,cd,hd") : (iso ? "cd,hd" : "hd"),
+                        // Match the normal manual ISO path: let the BIOS auto-detect bootable media.
+                        // Explicit partial device orders can skip installer media on some guests.
+                        boot_order: 0,
                         floppy_drives: !!floppy,
                         net_device_type: "ne2k",
                     },
@@ -1610,12 +1612,15 @@ export function init_manager(options)
             import_profiles([profile]);
             local_files.set(id, local);
             refresh(true);
+            const saved_machine = machines.find(machine => machine.id === id) || null;
             $("manual_dialog").close();
             toast("Saved " + name + " to the VM list. Its attached media is stored in this browser.", "ok");
+            return saved_machine;
         }
         catch(error)
         {
             toast("Could not save this VM: " + error.message, "error");
+            return null;
         }
         finally
         {
@@ -1644,6 +1649,14 @@ export function init_manager(options)
     manual_save_button.type = "button";
     manual_save_button.onclick = save_manual_machine;
     $("start_emulation").parentNode.insertBefore(manual_save_button, $("start_emulation"));
+    // Manual creation must persist the VM before booting it. Route it through
+    // the same saved-profile restore path used by template-created machines.
+    $("start_emulation").onclick = async function(event)
+    {
+        event.preventDefault();
+        const machine = await save_manual_machine();
+        if(machine) await start(machine);
+    };
     $("tb_start").onclick = () => start(selected);
     $("tb_classic_mac").onclick = () => { window.location.href = "classic-mac-boot-test.html"; };
     $("tb_settings").onclick = () => open_settings(selected);
