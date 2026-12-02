@@ -2,10 +2,15 @@ name: Build QEMU Wasm engine
 
 on:
   push:
-    branches: [checkers-vm-qemu-engine, feature/integrated-macintosh-support]
+    branches:
+      - checkers-vm-qemu-engine
+      - feature/integrated-macintosh-support
+      - feature/qemu-wasm-backend-integration
     paths:
       - '.github/workflows/qemu-wasm.yml'
       - 'qemu/**'
+      - 'src/browser/checker-vm/**'
+      - 'src/browser/manager.js'
   workflow_dispatch:
 
 permissions:
