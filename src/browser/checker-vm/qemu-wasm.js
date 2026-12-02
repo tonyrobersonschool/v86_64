@@ -99,8 +99,8 @@ export function start_qemu_wasm(options = {}) {
             if(path.endsWith(".data") && data_url) return data_url;
             return new URL(path, script_url).href;
         },
-        on_runtime_initialized() {
-            module_overrides.on_runtime_initialized?.();
+        onRuntimeInitialized() {
+            module_overrides.onRuntimeInitialized?.();
             on_runtime_ready?.(module_config);
         },
         onExit(status) {
