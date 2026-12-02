@@ -53,6 +53,18 @@ jobs:
           github-token: ${{ github.token }}
           repository: ${{ github.repository }}
 
+      - name: Arrange architecture runtime directories
+        if: steps.qemu_run.outputs.run_id != ''
+        run: |
+          set -euxo pipefail
+          for target in x86_64 aarch64 ppc ppc64; do
+            source="qemu-wasm/runtime/checkers-qemu-wasm-$target"
+            test -d "$source"
+            mkdir -p "qemu-wasm/runtime/$target"
+            cp -a "$source/." "qemu-wasm/runtime/$target/"
+            rm -rf "$source"
+          done
+
       - uses: actions/setup-node@v7
         with:
           node-version: '24.17.0'
@@ -66,7 +78,12 @@ jobs:
         run: make all build/v86-fallback.wasm
 
       - name: Assemble site
-        run: node pages/build.mjs --out _site --qemu-runtime qemu-wasm/runtime
+        run: |
+          if [ -d qemu-wasm/runtime/x86_64 ]; then
+            node pages/build.mjs --out _site --qemu-runtime qemu-wasm/runtime
+          else
+            node pages/build.mjs --out _site
+          fi
         env:
           # repository variables override pages/site.json
           V86_SITE_URL: ${{ vars.V86_SITE_URL }}
