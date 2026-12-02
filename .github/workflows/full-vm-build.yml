@@ -1,0 +1,170 @@
+name: Checkers VM - Full Build
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feature/vm-template-storage-rebuild
+    paths:
+      - '.github/workflows/full-vm-build.yml'
+      - 'index.html'
+      - 'classic-mac-boot-test.html'
+      - 'classic-mac-boot-worker.js'
+      - 'qemu/**'
+      - 'src/**'
+      - 'tests/**'
+      - 'Makefile'
+      - 'package.json'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: full-vm-build-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  core-build-and-tests:
+    name: Core x86 VM build and regression checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          filter: tree:0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: '24.17.0'
+
+      - name: Set up Rust and WebAssembly target
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup target add wasm32-unknown-unknown
+          rustup component add rustfmt
+
+      - name: Install native build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y nasm gdb qemu-system-x86 libc6-dev-i386
+
+      - name: Build debug and release VM
+        run: |
+          make all-debug
+          make all
+          make build/v86-fallback.wasm
+
+      - name: Check formatting and lint
+        run: |
+          make rustfmt
+          npx --yes eslint .
+
+      - name: Run local media regression test
+        run: node --test tests/browser-local-media.test.mjs
+
+      - name: Run emulator test suites
+        run: |
+          make rust-test
+          make api-tests
+          make qemutests
+          make qemutests-release
+          make jitpagingtests
+          make devices-test
+          make expect-tests
+          MAX_PARALLEL_TESTS=1 make tests
+
+      - name: Upload core VM build
+        uses: actions/upload-artifact@v7
+        with:
+          name: checkers-vm-core-build
+          path: |
+            build/libv86*.js
+            build/libv86*.js.map
+            build/*.mjs
+            build/v86*.wasm
+          if-no-files-found: error
+          retention-days: 14
+
+  qemu-wasm:
+    name: Build QEMU Wasm - ${{ matrix.arch }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            target: x86_64-softmmu
+            binary: qemu-system-x86_64
+          - arch: ppc
+            target: ppc-softmmu
+            binary: qemu-system-ppc
+          - arch: ppc64
+            target: ppc64-softmmu
+            binary: qemu-system-ppc64
+
+    steps:
+      - name: Checkout pinned QEMU-Wasm source
+        uses: actions/checkout@v7
+        with:
+          repository: ktock/qemu-wasm
+          ref: 0ef7b4e2814b231705d8371dd7997f5b72e70baf
+          path: qemu-wasm-src
+          submodules: false
+
+      - name: Initialize required submodules
+        run: |
+          set -euxo pipefail
+          git -C qemu-wasm-src config submodule.roms/edk2.update none
+          git -C qemu-wasm-src submodule update --init --recursive --depth=1
+
+      - name: Patch pinned upstream zlib URL
+        run: |
+          set -euxo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          dockerfile = Path("qemu-wasm-src/Dockerfile")
+          source = dockerfile.read_text()
+          old = "RUN curl -Ls https://zlib.net/zlib-$ZLIB_VERSION.tar.xz | tar xJC /zlib --strip-components=1"
+          new = "RUN curl -fLs https://zlib.net/fossils/zlib-$ZLIB_VERSION.tar.gz | tar xzC /zlib --strip-components=1"
+          if source.count(old) != 1:
+              raise SystemExit("Pinned QEMU Dockerfile changed; refusing an unverified patch.")
+          dockerfile.write_text(source.replace(old, new))
+          PY
+
+      - name: Build Emscripten image and start container
+        run: |
+          docker build -t checker-qemu-wasm -f qemu-wasm-src/Dockerfile qemu-wasm-src
+          docker run -d --name checker-qemu-build \
+            -v "${{ github.workspace }}/qemu-wasm-src:/qemu:ro" \
+            checker-qemu-wasm
+
+      - name: Configure and compile QEMU
+        env:
+          QEMU_TARGET: ${{ matrix.target }}
+          QEMU_BINARY: ${{ matrix.binary }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          set -euxo pipefail
+          EXTRA_CFLAGS="-O3 -Wno-error=unused-command-line-argument -matomics -mbulk-memory -DNDEBUG -DG_DISABLE_ASSERT -D_GNU_SOURCE -sASYNCIFY=1 -pthread -sPROXY_TO_PTHREAD=1 -sFORCE_FILESYSTEM -sALLOW_TABLE_GROWTH -sTOTAL_MEMORY=2300MB -sWASM_BIGINT -sMALLOC=mimalloc --js-library=/build/node_modules/xterm-pty/emscripten-pty.js -sEXPORT_ES6=1 -sASYNCIFY_IMPORTS=ffi_call_js"
+          docker exec checker-qemu-build emconfigure /qemu/configure \
+            --static --target-list="$QEMU_TARGET" --cpu=wasm32 --cross-prefix= \
+            --without-default-features --enable-system --with-coroutine=fiber --enable-virtfs \
+            --extra-cflags="$EXTRA_CFLAGS" --extra-cxxflags="$EXTRA_CFLAGS" \
+            --extra-ldflags="-sEXPORTED_RUNTIME_METHODS=getTempRet0,setTempRet0,addFunction,removeFunction,TTY,FS"
+          docker exec checker-qemu-build emmake make -j2 "$QEMU_BINARY"
+          mkdir -p "dist/$ARCH"
+          docker cp "checker-qemu-build:/build/$QEMU_BINARY" "dist/$ARCH/out.js"
+          docker cp "checker-qemu-build:/build/$QEMU_BINARY.wasm" "dist/$ARCH/"
+          docker cp "checker-qemu-build:/build/$QEMU_BINARY.worker.js" "dist/$ARCH/"
+
+      - name: Upload QEMU Wasm runtime artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: checkers-qemu-wasm-${{ matrix.arch }}
+          path: dist/${{ matrix.arch }}/
+          if-no-files-found: error
+          retention-days: 14
