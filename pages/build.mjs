@@ -81,7 +81,6 @@ if(qemu_runtime)
 {
     const runtime_root = path.resolve(qemu_runtime);
     if(!fs.existsSync(runtime_root)) throw new Error(`QEMU runtime directory is missing: ${runtime_root}`);
-    const entries = fs.readdirSync(runtime_root, { withFileTypes: true }).filter(entry => entry.isDirectory());
     const targets = new Set(["x86_64", "aarch64", "ppc", "ppc64"]);
     for(const target of targets)
     {
@@ -100,7 +99,7 @@ if(qemu_runtime)
             fs.copyFileSync(path.join(source, file), path.join(destination, file));
         }
     }
-    fs.writeFileSync(path.join(out, "qemu-wasm", "runtime-manifest.json"), JSON.stringify({ schema: "checkers-qemu-wasm-runtime/1", targets: Array.from(targets), files_are_colocated: true }, null, 2) + "\\n");
+    fs.writeFileSync(path.join(out, "qemu-wasm", "runtime-manifest.json"), JSON.stringify({ schema: "checkers-qemu-wasm-runtime/1", targets: Array.from(targets), files_are_colocated: true }, null, 2) + "\n");
     console.log("Published QEMU-Wasm runtime bundle for x86_64, aarch64, ppc, and ppc64.");
 }
 
