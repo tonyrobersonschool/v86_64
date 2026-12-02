@@ -80,7 +80,7 @@ jobs:
       - name: Start build container
         run: |
           docker run -d --name checker-qemu-build \
-            -v "${{ github.workspace }}/qemu-wasm-src:/qemu:ro" \
+            -v "${{ github.workspace }}/qemu-wasm-src:/qemu:rw" \
             checker-qemu-wasm
 
       - name: Configure and compile QEMU
