@@ -34,7 +34,7 @@ const qemu_runtime = arg("--qemu-runtime", process.env.CHECKERS_QEMU_RUNTIME || 
 const FILES = [
     "_headers",
     "v86.css",
-    "classic-mac-boot-test.html",
+    "classic-mac-boot-test.html",\n    "vm-console.html",\n    "src/browser/checker-vm/qemu-wasm.js",
     "coi-serviceworker.js",
     "classic-mac-boot-worker.js",
     "classic-mac-engine/BasiliskII.js",
@@ -55,7 +55,7 @@ const FILES = [
     "icons/icon-192.png",
     "icons/icon-512.png",
 ];
-const REQUIRED = new Set(["v86.css", "classic-mac-boot-test.html", "coi-serviceworker.js", "classic-mac-boot-worker.js", "classic-mac-engine/BasiliskII.js", "classic-mac-engine/BasiliskII.wasm", "build/v86_all.js", "build/libv86.js", "build/v86.wasm", "bios/seabios.bin", "bios/vgabios.bin"]);
+const REQUIRED = new Set(["v86.css", "classic-mac-boot-test.html", "vm-console.html", "src/browser/checker-vm/qemu-wasm.js", "coi-serviceworker.js", "classic-mac-boot-worker.js", "classic-mac-engine/BasiliskII.js", "classic-mac-engine/BasiliskII.wasm", "build/v86_all.js", "build/libv86.js", "build/v86.wasm", "bios/seabios.bin", "bios/vgabios.bin"]);
 
 fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(out, { recursive: true });
