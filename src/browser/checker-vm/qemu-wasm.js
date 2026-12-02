@@ -13,8 +13,9 @@ function safe_path(value, label) {
     return value;
 }
 
-/** @param {!Object<string, *>} options */
+/** @param {*} options */
 export function build_qemu_args(options = {}) {
+    const option_values = /** @type {*} */ (options);
     const {
         memory_mib = 1024,
         cpu = "max",
@@ -22,7 +23,7 @@ export function build_qemu_args(options = {}) {
         cdrom,
         disks = [],
         extra_args = [],
-    } = options;
+    } = option_values;
 
     if(!Number.isInteger(memory_mib) || memory_mib < 64) {
         throw new RangeError("memory_mib must be an integer of at least 64");
@@ -69,8 +70,9 @@ export function build_qemu_args(options = {}) {
  * Load QEMU's generated Emscripten JavaScript bundle.
  * Call only after the QEMU .js/.wasm/.worker.js/.data files are hosted together.
  */
-/** @param {!Object<string, *>} options */
+/** @param {*} options */
 export function start_qemu_wasm(options = {}) {
+    const option_values = /** @type {*} */ (options);
     const {
         script_url,
         wasm_url,
@@ -81,7 +83,7 @@ export function start_qemu_wasm(options = {}) {
         onExit: on_exit,
         onError: on_error,
         module_overrides = {},
-    } = options;
+    } = option_values;
 
     safe_path(script_url, "script_url");
     safe_path(wasm_url, "wasm_url");
