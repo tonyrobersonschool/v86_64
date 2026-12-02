@@ -55,6 +55,20 @@ jobs:
           git -C qemu-wasm-src config submodule.roms/edk2.update none
           git -C qemu-wasm-src submodule update --init --recursive --depth=1
 
+      - name: Fix archived zlib download URL in pinned upstream Dockerfile
+        run: |
+          set -euxo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          dockerfile = Path("qemu-wasm-src/Dockerfile")
+          source = dockerfile.read_text()
+          old = "RUN curl -Ls https://zlib.net/zlib-$ZLIB_VERSION.tar.xz | tar xJC /zlib --strip-components=1"
+          new = "RUN curl -fLs https://zlib.net/fossils/zlib-$ZLIB_VERSION.tar.gz | tar xzC /zlib --strip-components=1"
+          if source.count(old) != 1:
+              raise SystemExit("Pinned QEMU Dockerfile changed; refusing to apply an unverified zlib URL patch.")
+          dockerfile.write_text(source.replace(old, new))
+          PY
+
       - name: Build Emscripten toolchain image
         run: docker build -t checker-qemu-wasm -f qemu-wasm-src/Dockerfile qemu-wasm-src
 
