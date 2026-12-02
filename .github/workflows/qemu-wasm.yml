@@ -2,7 +2,7 @@ name: Build QEMU Wasm engine
 
 on:
   push:
-    branches: [checkers-vm-qemu-engine]
+    branches: [checkers-vm-qemu-engine, feature/integrated-macintosh-support]
     paths:
       - '.github/workflows/qemu-wasm.yml'
       - 'qemu/**'
@@ -30,6 +30,12 @@ jobs:
           - target: aarch64
             qemu_target: aarch64-softmmu
             binary: qemu-system-aarch64
+          - target: ppc
+            qemu_target: ppc-softmmu
+            binary: qemu-system-ppc
+          - target: ppc64
+            qemu_target: ppc64-softmmu
+            binary: qemu-system-ppc64
     steps:
       - name: Check out QEMU Wasm source (pinned revision)
         uses: actions/checkout@v7
