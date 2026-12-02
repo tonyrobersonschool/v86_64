@@ -13,6 +13,7 @@ function safe_path(value, label) {
     return value;
 }
 
+/** @param {!Object<string, *>} options */
 export function build_qemu_args(options = {}) {
     const {
         memory_mib = 1024,
@@ -68,6 +69,7 @@ export function build_qemu_args(options = {}) {
  * Load QEMU's generated Emscripten JavaScript bundle.
  * Call only after the QEMU .js/.wasm/.worker.js/.data files are hosted together.
  */
+/** @param {!Object<string, *>} options */
 export function start_qemu_wasm(options = {}) {
     const {
         script_url,
