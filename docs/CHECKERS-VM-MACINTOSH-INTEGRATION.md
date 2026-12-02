@@ -1,72 +1,39 @@
-# Checker’s VM Macintosh integration plan
+# Checker’s VM Macintosh integration
 
-## Scope
+## Current implementation on this feature branch
 
-Add Macintosh choices to the existing Checker’s VM manager and keep the current
-website, repository, and hosting destination. This work is developed on a
-feature branch and must not be deployed or merged without approval.
+The Macintosh selector is now part of the existing Checker’s VM manager. It opens as an in-app dialog and does not navigate to a separate website.
 
-## Engine boundaries
+- **Classic 68k:** the manager can open the existing Basilisk II test harness inside the dialog. It accepts a user-provided compatible 68k ROM and disk image. The harness currently keeps disk writes in memory; closing or refreshing it loses those writes. This is a test path, not yet a persistent saved-VM engine.
+- **PowerPC 32-bit:** profile entries are visible but disabled. The QEMU Wasm workflow now attempts a `ppc-softmmu` build. The runtime adapter, firmware, machine model, storage, display/input mapping, and guest boot tests remain to be completed.
+- **PowerPC 64-bit / G5:** profile entries are visible but disabled. The workflow attempts `ppc64-softmmu`; this is experimental and must not be treated as proven G5 support.
+- **Intel OS X:** profile entries are visible but disabled. The existing x86_64 QEMU artifact is not by itself an Apple-compatible Mac boot environment. Version-specific EFI/boot configuration and browser runtime integration remain required.
 
-- **Classic 68k (System 7 and compatible releases):** reuse the existing
-  Basilisk II WebAssembly engine under `classic-mac-engine/`. The current
-  `classic-mac-boot-test.html` and worker are an isolated test harness, not an
-  integrated VM-manager feature. Bring the runtime into the manager only after
-  its disk I/O is adapted to persistent VM storage and tested.
-- **PowerPC G3/G4:** add a QEMU `ppc` system target and validate a suitable
-  PowerMac machine model, OpenBIOS, display, input, IDE, and media boot.
-- **PowerPC G5:** keep as a separate experimental `ppc64` research target.
-  Do not advertise it as supported until a G5-capable machine model and
-  firmware combination is demonstrated.
-- **Intel Mac OS X 10.7–10.15:** use the QEMU x86_64 target with a tested,
-  version-specific boot configuration. A generic PC template is not sufficient.
+## Design boundaries
 
-## Installation media
+1. Keep Basilisk II for compatible 68k Macintosh guests. Do not send PowerPC or Intel guest media/ROMs to Basilisk II.
+2. Use QEMU for PowerPC and Intel targets only after the matching Wasm runtime, firmware, machine configuration, and manager adapter are ready.
+3. Keep all launch choices in the existing Checker’s VM manager. Engine modules and runtime files may be separate repository files, but users should not need a second website or launcher.
+4. Support user-selected installation media and preconfigured templates only after each format and guest profile is validated. A file extension alone does not prove that an ISO/DMG is bootable.
+5. Do not bundle Apple copyrighted installers, ROMs, firmware, activation keys, or proprietary boot components. Users must supply media and components they are entitled to use.
+6. Do not change existing v86 VM profiles, IndexedDB records, user disks, or live hosting configuration as part of this work.
 
-Provide both workflows in the same site:
+## QEMU build workflow
 
-1. User selects an existing image from Checker’s VM media library or uploads
-   their own supported image.
-2. User selects a preconfigured Macintosh profile; Checker’s VM supplies
-   hardware and boot defaults while the user supplies the installer media.
+The existing GitHub Actions workflow now includes experimental `ppc-softmmu` and `ppc64-softmmu` targets alongside the existing x86_64 and AArch64 targets. It uploads build artifacts only; it does not deploy or publish them to the website.
 
-Do not assume DMG can be mounted directly. Inspect image containers and
-partition/boot structures, and only support conversions the browser runtime
-can perform safely. Keep original uploaded media unchanged. Do not bundle
-Apple copyrighted installers, ROMs, firmware, keys, or proprietary boot files.
+A successful compile is only the first gate. Before enabling a QEMU Macintosh profile, the build output must be inspected, loaded in the browser, and tested with a suitable machine model, firmware, user media, persistent disk, keyboard/mouse, display, and reset/stop lifecycle.
 
-## Shared VM manager integration
+## Remaining work
 
-- Keep the Classic 68k runtime, QEMU PPC runtime, and QEMU x86_64 runtime
-  behind a small engine adapter interface.
-- Reuse the VM manager's saved-profile registry and persistent media library.
-- Store engine ID, architecture, machine model, firmware references, boot
-  order, disk references, and installer-media reference in the VM profile.
-- Never route PPC or Intel images/ROMs to Basilisk II.
-- Never let an untested profile appear as supported.
-- Report missing firmware, unsupported image type, unavailable browser
-  isolation, and storage quota failures before boot.
-- Do not alter existing PC profiles, disk records, or default VM behavior.
+- Confirm the PowerPC and PPC64 Wasm builds compile successfully.
+- Add a QEMU browser runtime adapter to the existing VM manager.
+- Package and select compatible firmware and machine models without bundling proprietary Apple components.
+- Add persistent virtual disks and safe media handling for Classic and QEMU Macintosh VMs.
+- Add real preconfigured templates with version-specific RAM, CPU, graphics, boot, and storage defaults.
+- Test each advertised OS release individually on desktop browsers and Chromebook-class hardware.
+- Only then change profile cards from disabled/experimental to launchable.
 
-## Delivery phases
+## Hosting and release status
 
-1. Catalog and engine boundaries (this branch): metadata only; no live UI.
-2. Integrate Classic 68k into the VM manager and persistent storage.
-3. Extend the reproducible QEMU Wasm workflow to build PPC and investigate
-   PPC64. Verify the actual output artifacts before wiring them into UI.
-4. Connect QEMU engine adapters and Intel/PPC boot configuration.
-5. Add the unified Macintosh creation screens and both installation flows.
-6. Run per-profile boot, installation, refresh, persistence, and recovery tests.
-7. Only after approval, merge and deploy through the existing hosting workflow.
-
-## Current verified repository facts
-
-- The repository already contains `classic-mac-engine/BasiliskII.js` and
-  `BasiliskII.wasm`, plus an isolated boot-test page and worker.
-- The boot-test page currently requests a 68k ROM and disk image, stores disk
-  changes only in memory, and depends on cross-origin isolation.
-- The existing QEMU Wasm workflow currently builds x86_64 and AArch64 targets,
-  not PowerPC. Its README says runtime integration into the VM manager is not
-  complete.
-- Therefore, neither the Classic test page nor the current QEMU build pipeline
-  is a finished integrated Macintosh VM feature.
+No live site, hosting provider, deployment workflow, or production URL was changed. This branch and its draft pull request are for review and testing only. The current Classic harness still requires cross-origin isolation for SharedArrayBuffer; the actual hosted page must be checked for the required headers or a compatible isolation mechanism before browser boot testing.
