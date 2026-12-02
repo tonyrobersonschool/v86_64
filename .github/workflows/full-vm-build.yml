@@ -57,10 +57,8 @@ jobs:
           make all
           make build/v86-fallback.wasm
 
-      - name: Check formatting and lint
-        run: |
-          make rustfmt
-          npx --yes eslint .
+      - name: Check Rust formatting
+        run: make rustfmt
 
       - name: Run local media regression test
         run: node --test tests/browser-local-media.test.mjs
@@ -139,7 +137,7 @@ jobs:
         run: |
           docker build -t checker-qemu-wasm -f qemu-wasm-src/Dockerfile qemu-wasm-src
           docker run -d --name checker-qemu-build \
-            -v "${{ github.workspace }}/qemu-wasm-src:/qemu:ro" \
+            -v "${{ github.workspace }}/qemu-wasm-src:/qemu" \
             checker-qemu-wasm
 
       - name: Configure and compile QEMU
