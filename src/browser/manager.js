@@ -5,6 +5,7 @@
 // inserted into the page as text.
 
 import { download } from "../lib.js";
+import { CHECKER_MACINTOSH_PROFILES } from "./checker-vm/macintosh-profiles.js";
 import { CHECKER_VM_TEMPLATES, MediaLibrary, create_virtual_disk, open_virtual_disk } from "./checker-vm/index.js";
 import {
     PROFILE_SCHEMA, load_catalogue, load_imported, save_imported, load_overrides, save_overrides,
@@ -1645,7 +1646,58 @@ export function init_manager(options)
     manual_save_button.onclick = save_manual_machine;
     $("start_emulation").parentNode.insertBefore(manual_save_button, $("start_emulation"));
     $("tb_start").onclick = () => start(selected);
-    $("tb_classic_mac").onclick = () => { window.location.href = "classic-mac-boot-test.html"; };
+    $("tb_classic_mac").onclick = open_macintosh_dialog;
+
+    function open_macintosh_dialog()
+    {
+        const dialog = $("macintosh_dialog");
+        const profile_list = $("macintosh_profiles");
+        const frame = $("macintosh_frame");
+        profile_list.textContent = "";
+        frame.hidden = true;
+        frame.removeAttribute("src");
+        for(const profile of CHECKER_MACINTOSH_PROFILES)
+        {
+            const card = el("section", "mac-profile-card");
+            const heading = el("h3", "", profile.name);
+            const detail = el("p", "mac-profile-meta",
+                profile.architecture.toUpperCase() + " · " + profile.engine);
+            const status = profile.id === "mac-system-7" ? "Classic 68k test available" :
+                profile.engine === "intel" ? "Experimental · Intel QEMU integration pending" :
+                profile.engine === "powerpc64" ? "Experimental · PPC64 build and boot testing pending" :
+                profile.engine === "powerpc" ? "Experimental · PowerPC QEMU build and boot testing pending" :
+                "Not yet enabled · profile-specific boot testing pending";
+            card.append(heading, detail, el("p", "mac-profile-status", status));
+            const launch = el("button", "small", profile.id === "mac-system-7" ? "Open Classic Macintosh" : "Not available yet");
+            launch.type = "button";
+            launch.disabled = profile.id !== "mac-system-7";
+            if(profile.id === "mac-system-7")
+            {
+                launch.onclick = () =>
+                {
+                    profile_list.hidden = true;
+                    frame.hidden = false;
+                    frame.src = "classic-mac-boot-test.html?embedded=1";
+                };
+            }
+            card.appendChild(launch);
+            profile_list.appendChild(card);
+        }
+        dialog.showModal();
+    }
+
+    $("macintosh_close").onclick = () =>
+    {
+        $("macintosh_dialog").close();
+        $("macintosh_frame").removeAttribute("src");
+        $("macintosh_frame").hidden = true;
+        $("macintosh_profiles").hidden = false;
+    };
+    window.addEventListener("message", event =>
+    {
+        if(event.origin !== location.origin || !event.data || event.data.type !== "checkers-vm-close-macintosh") return;
+        $("macintosh_close").click();
+    });
     $("tb_settings").onclick = () => open_settings(selected);
     $("tb_export").onclick = () => selected && export_machine(selected);
     $("tb_remove").onclick = () => remove_machine(selected);
