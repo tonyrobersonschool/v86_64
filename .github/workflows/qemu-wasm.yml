@@ -6,6 +6,7 @@ on:
       - checkers-vm-qemu-engine
       - feature/integrated-macintosh-support
       - feature/qemu-wasm-backend-integration
+      - feature/qemu-wasm-site-runtime-integration
     paths:
       - '.github/workflows/qemu-wasm.yml'
       - 'qemu/**'
@@ -124,4 +125,4 @@ jobs:
           name: checkers-qemu-wasm-${{ matrix.target }}
           path: dist/${{ matrix.target }}/
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 90
