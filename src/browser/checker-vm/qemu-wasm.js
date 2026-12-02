@@ -6,8 +6,8 @@
  */
 const STORAGE_INTERFACES = new Set(["ide", "scsi", "nvme", "virtio"]);
 
-function safePath(value, label) {
-    if (typeof value !== "string" || !value.trim()) {
+function safe_path(value, label) {
+    if(typeof value !== "string" || !value.trim()) {
         throw new TypeError(label + " must be a non-empty string");
     }
     return value;
@@ -15,50 +15,50 @@ function safePath(value, label) {
 
 export function build_qemu_args(options = {}) {
     const {
-        memoryMiB = 1024,
+        memory_mib = 1024,
         cpu = "max",
         machine = "q35",
         cdrom,
         disks = [],
-        extraArgs = [],
+        extra_args = [],
     } = options;
 
-    if (!Number.isInteger(memoryMiB) || memoryMiB < 64) {
-        throw new RangeError("memoryMiB must be an integer of at least 64");
+    if(!Number.isInteger(memory_mib) || memory_mib < 64) {
+        throw new RangeError("memory_mib must be an integer of at least 64");
     }
-    if (!Array.isArray(disks) || !Array.isArray(extraArgs)) {
-        throw new TypeError("disks and extraArgs must be arrays");
-    }
-
-    const args = ["-machine", machine, "-m", String(memoryMiB), "-cpu", cpu];
-    let diskIndex = 0;
-
-    if (cdrom) {
-        args.push("-drive", "file=" + safePath(cdrom, "cdrom") + ",media=cdrom,if=ide,readonly=on");
+    if(!Array.isArray(disks) || !Array.isArray(extra_args)) {
+        throw new TypeError("disks and extra_args must be arrays");
     }
 
-    for (const disk of disks) {
-        if (!disk || !STORAGE_INTERFACES.has(disk.interface || "virtio")) {
+    const args = ["-machine", machine, "-m", String(memory_mib), "-cpu", cpu];
+    let disk_index = 0;
+
+    if(cdrom) {
+        args.push("-drive", "file=" + safe_path(cdrom, "cdrom") + ",media=cdrom,if=ide,readonly=on");
+    }
+
+    for(const disk of disks) {
+        if(!disk || !STORAGE_INTERFACES.has(disk.interface || "virtio")) {
             throw new TypeError("Each disk needs interface ide, scsi, nvme, or virtio");
         }
-        const path = safePath(disk.path, "disk path");
+        const path = safe_path(disk.path, "disk path");
         const format = disk.format || "raw";
-        const id = "checkerDisk" + diskIndex++;
-        if (disk.interface === "nvme") {
+        const id = "checkerDisk" + disk_index++;
+        if(disk.interface === "nvme") {
             args.push("-drive", "if=none,id=" + id + ",file=" + path + ",format=" + format);
             args.push("-device", "nvme,drive=" + id);
-        } else if (disk.interface === "scsi") {
+        } else if(disk.interface === "scsi") {
             args.push("-drive", "if=none,id=" + id + ",file=" + path + ",format=" + format);
             args.push("-device", "scsi-hd,drive=" + id);
-        } else if (disk.interface === "ide") {
+        } else if(disk.interface === "ide") {
             args.push("-drive", "file=" + path + ",format=" + format + ",if=ide");
         } else {
             args.push("-drive", "file=" + path + ",format=" + format + ",if=virtio");
         }
     }
 
-    for (const arg of extraArgs) {
-        if (typeof arg !== "string") throw new TypeError("extraArgs must contain strings");
+    for(const arg of extra_args) {
+        if(typeof arg !== "string") throw new TypeError("extra_args must contain strings");
         args.push(arg);
     }
     return args;
@@ -70,55 +70,55 @@ export function build_qemu_args(options = {}) {
  */
 export function start_qemu_wasm(options = {}) {
     const {
-        scriptUrl,
-        wasmUrl,
-        workerUrl,
-        dataUrl,
+        script_url,
+        wasm_url,
+        worker_url,
+        data_url,
         args = [],
-        onRuntimeReady,
+        on_runtime_ready,
         onExit,
         onError,
-        moduleOverrides = {},
+        module_overrides = {},
     } = options;
 
-    safePath(scriptUrl, "scriptUrl");
-    safePath(wasmUrl, "wasmUrl");
-    if (!Array.isArray(args) || args.some(arg => typeof arg !== "string")) {
+    safe_path(script_url, "script_url");
+    safe_path(wasm_url, "wasm_url");
+    if(!Array.isArray(args) || args.some(arg => typeof arg !== "string")) {
         throw new TypeError("args must be an array of strings");
     }
-    if (typeof document === "undefined") {
+    if(typeof document === "undefined") {
         throw new Error("QEMU-Wasm must be started in a browser document");
     }
 
-    const moduleConfig = {
-        ...moduleOverrides,
+    const module_config = {
+        ...module_overrides,
         arguments: args,
         locateFile(path) {
-            if (path.endsWith(".wasm")) return wasmUrl;
-            if (path.endsWith(".worker.js") && workerUrl) return workerUrl;
-            if (path.endsWith(".data") && dataUrl) return dataUrl;
-            return new URL(path, scriptUrl).href;
+            if(path.endsWith(".wasm")) return wasm_url;
+            if(path.endsWith(".worker.js") && worker_url) return worker_url;
+            if(path.endsWith(".data") && data_url) return data_url;
+            return new URL(path, script_url).href;
         },
-        onRuntimeInitialized() {
-            moduleOverrides.onRuntimeInitialized?.();
-            onRuntimeReady?.(moduleConfig);
+        on_runtime_initialized() {
+            module_overrides.on_runtime_initialized?.();
+            on_runtime_ready?.(module_config);
         },
         onExit(status) {
-            moduleOverrides.onExit?.(status);
+            module_overrides.onExit?.(status);
             onExit?.(status);
         },
         onAbort(reason) {
-            moduleOverrides.onAbort?.(reason);
+            module_overrides.onAbort?.(reason);
             onError?.(reason instanceof Error ? reason : new Error(String(reason)));
         },
     };
 
     // Emscripten's non-modularized output reads the global Module object.
-    globalThis.Module = moduleConfig;
+    globalThis.Module = module_config;
     const script = document.createElement("script");
-    script.src = scriptUrl;
+    script.src = script_url;
     script.async = true;
-    script.onerror = () => onError?.(new Error("Unable to load QEMU-Wasm runtime: " + scriptUrl));
+    script.onerror = () => onError?.(new Error("Unable to load QEMU-Wasm runtime: " + script_url));
     document.head.appendChild(script);
-    return { module: moduleConfig, script };
+    return { module: module_config, script };
 }
