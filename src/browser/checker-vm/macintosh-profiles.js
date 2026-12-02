@@ -1,7 +1,7 @@
 /*
  * Checker’s VM Macintosh profile catalog.
  *
- * This catalog is intentionally not wired into the live VM manager yet.
+ * This catalog is consumed by the Checker’s VM Macintosh selector. A selectable profile is not a claim that its guest OS has passed boot testing.
  * Profiles describe intended targets; they do not certify that an engine,
  * firmware combination, or guest installer has booted successfully.
  *
@@ -48,12 +48,12 @@ export const CHECKER_MACINTOSH_PROFILES = Object.freeze([
         family: "classic-mac",
         architecture: "m68k",
         engine: "classic68k",
-        status: "planned-integration",
+        status: "embedded-test-harness",
         media: ["disk-image"],
         requiresUserMedia: true,
         requiresCompatibleRom: true,
         suggestedMemoryMiB: 8,
-        notes: "Retain the existing Basilisk II classic Macintosh engine and hosting path. The current boot-test page is isolated and does not yet provide persistent VM disks.",
+        notes: "Retain the existing Basilisk II classic Macintosh engine and hosting path. The current embedded test harness accepts a user-provided 68k ROM and disk image. Disk writes remain in memory and are lost when the test closes or refreshes.",
     },
     {
         id: "mac-os-8",
