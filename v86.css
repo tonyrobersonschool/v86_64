@@ -71,6 +71,63 @@ hr {
     scrollbar-color: var(--line-2) transparent;
 }
 
+/* ==== Checker’s VM Macintosh selector ==== */
+
+.macintosh-dialog {
+    width: min(1100px, calc(100vw - 28px));
+    max-width: 1100px;
+}
+.macintosh-intro {
+    color: var(--dim);
+    margin: 0 0 14px;
+}
+.mac-profile-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 10px;
+    max-height: min(66vh, 720px);
+    overflow: auto;
+}
+.mac-profile-card {
+    min-width: 0;
+    padding: 13px;
+    border: 1px solid var(--line-2);
+    border-radius: 4px;
+    background: var(--bg-1);
+}
+.mac-profile-card h3 {
+    margin: 0 0 5px;
+    color: var(--green);
+    font-size: 13px;
+}
+.mac-profile-meta, .mac-profile-status {
+    margin: 4px 0 9px;
+    color: var(--dim);
+    overflow-wrap: anywhere;
+}
+.mac-profile-status {
+    min-height: 36px;
+    color: var(--amber);
+    font-size: 11px;
+}
+#macintosh_frame {
+    display: block;
+    width: 100%;
+    height: min(72vh, 780px);
+    min-height: 480px;
+    border: 1px solid var(--line-2);
+    background: #101713;
+}
+#macintosh_frame[hidden] {
+    display: none;
+}
+@media (max-width: 650px) {
+    #macintosh_frame {
+        min-height: 60vh;
+        height: 60vh;
+    }
+}
+
 /* ==== controls ==== */
 
 button, .file-button {
