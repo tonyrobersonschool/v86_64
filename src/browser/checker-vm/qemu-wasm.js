@@ -15,15 +15,13 @@ function safe_path(value, label) {
 
 /** @param {*} options */
 export function build_qemu_args(options = {}) {
-    const option_values = /** @type {*} */ (options);
-    const {
-        memory_mib = 1024,
-        cpu = "max",
-        machine = "q35",
-        cdrom,
-        disks = [],
-        extra_args = [],
-    } = option_values;
+    const option_values = /** @type {!Object} */ (options);
+    const memory_mib = option_values["memory_mib"] === undefined ? 1024 : option_values["memory_mib"];
+    const cpu = option_values["cpu"] === undefined ? "max" : option_values["cpu"];
+    const machine = option_values["machine"] === undefined ? "q35" : option_values["machine"];
+    const cdrom = option_values["cdrom"];
+    const disks = option_values["disks"] === undefined ? [] : option_values["disks"];
+    const extra_args = option_values["extra_args"] === undefined ? [] : option_values["extra_args"];
 
     if(!Number.isInteger(memory_mib) || memory_mib < 64) {
         throw new RangeError("memory_mib must be an integer of at least 64");
@@ -72,18 +70,16 @@ export function build_qemu_args(options = {}) {
  */
 /** @param {*} options */
 export function start_qemu_wasm(options = {}) {
-    const option_values = /** @type {*} */ (options);
-    const {
-        script_url,
-        wasm_url,
-        worker_url,
-        data_url,
-        args = [],
-        on_runtime_ready,
-        onExit: on_exit,
-        onError: on_error,
-        module_overrides = {},
-    } = option_values;
+    const option_values = /** @type {!Object} */ (options);
+    const script_url = option_values["script_url"];
+    const wasm_url = option_values["wasm_url"];
+    const worker_url = option_values["worker_url"];
+    const data_url = option_values["data_url"];
+    const args = option_values["args"] === undefined ? [] : option_values["args"];
+    const on_runtime_ready = option_values["on_runtime_ready"];
+    const on_exit = option_values["onExit"];
+    const on_error = option_values["onError"];
+    const module_overrides = option_values["module_overrides"] === undefined ? {} : option_values["module_overrides"];
 
     safe_path(script_url, "script_url");
     safe_path(wasm_url, "wasm_url");
