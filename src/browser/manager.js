@@ -1367,13 +1367,23 @@ export function init_manager(options)
             floppy_label.appendChild(floppy_input);
 
             const disk_label = el("label", "field");
-            disk_label.appendChild(el("span", "", "Virtual hard drive size (GiB)"));
+            disk_label.appendChild(el("span", "", "Primary virtual hard drive (GiB)"));
             const disk_input = el("input");
             disk_input.type = "number";
             disk_input.min = "0.25";
             disk_input.max = "128";
             disk_input.step = "0.25";
             disk_label.appendChild(disk_input);
+
+            const second_disk_label = el("label", "field");
+            second_disk_label.appendChild(el("span", "", "Optional second virtual hard drive (GiB)"));
+            const second_disk_input = el("input");
+            second_disk_input.type = "number";
+            second_disk_input.min = "0.25";
+            second_disk_input.max = "128";
+            second_disk_input.step = "0.25";
+            second_disk_input.placeholder = "Leave blank to skip";
+            second_disk_label.appendChild(second_disk_input);
 
             const status = el("p", "hint", "Choose at least one installer image. Installer media and the virtual hard drive will be saved in this browser’s IndexedDB storage.");
             const warning = el("p", "hint", "Virtual disks are sparse: the selected capacity does not reserve that amount of browser storage immediately. Browser data can still be cleared or evicted; export/backup support is not included yet.");
@@ -1382,6 +1392,7 @@ export function init_manager(options)
             {
                 const template = CHECKER_VM_TEMPLATES.find(item => item.id === picker.value) || CHECKER_VM_TEMPLATES[0];
                 disk_input.value = String(template.suggestedDiskGiB);
+                second_disk_input.value = "";
                 preview.textContent = "";
                 const heading = el("h3", "detail-head", template.name);
                 preview.appendChild(heading);
@@ -1447,9 +1458,16 @@ export function init_manager(options)
                 const id = unique_template_id(template);
                 const architecture = arch_picker.value || template.architectures[0];
                 const disk_size = Number(disk_input.value);
+                const second_disk_size = second_disk_input.value.trim() === "" ? null : Number(second_disk_input.value);
                 if(!Number.isFinite(disk_size) || disk_size < 0.25 || disk_size > 128)
                 {
-                    status.textContent = "Virtual disk size must be between 0.25 and 128 GiB.";
+                    status.textContent = "Primary virtual disk size must be between 0.25 and 128 GiB.";
+                    status.className = "hint hint-error";
+                    return;
+                }
+                if(second_disk_size !== null && (!Number.isFinite(second_disk_size) || second_disk_size < 0.25 || second_disk_size > 128))
+                {
+                    status.textContent = "Second virtual disk size must be between 0.25 and 128 GiB.";
                     status.className = "hint hint-error";
                     return;
                 }
@@ -1488,6 +1506,10 @@ export function init_manager(options)
                     local.fda = floppy;
                 }
                 profile["media"]["hda"] = { url: "local-" + id + "-disk.img", size: disk_size * 1024 * 1024 * 1024, async: true };
+                if(second_disk_size !== null)
+                {
+                    profile["media"]["hdb"] = { url: "local-" + id + "-disk2.img", size: second_disk_size * 1024 * 1024 * 1024, async: true };
+                }
                 const errors = validate_profile(profile);
                 if(errors.length)
                 {
@@ -1511,6 +1533,13 @@ export function init_manager(options)
                     if(iso) refs[id].cdrom = { mediaId: (await media_library.put(iso, "installer-iso")).id };
                     if(floppy) refs[id].fda = { mediaId: (await media_library.put(floppy, "installer-floppy")).id };
                     refs[id].hda = { diskId: disk.id };
+                    if(second_disk_size !== null)
+                    {
+                        const second_disk = await create_virtual_disk({ name: template.name + " second virtual disk", size_gib: second_disk_size });
+                        local.hdb = await open_virtual_disk(second_disk.id);
+                        local.hdb.onerror = local.hda.onerror;
+                        refs[id].hdb = { diskId: second_disk.id };
+                    }
                     write_local_media_refs(refs);
                     local_files.set(id, local);
                     import_profiles([profile]);
@@ -1526,7 +1555,7 @@ export function init_manager(options)
                 }
             };
 
-            body.append(intro, picker_label, arch_label, preview, disk_label, media_heading, iso_label, floppy_label, status, warning);
+            body.append(intro, picker_label, arch_label, preview, disk_label, second_disk_label, media_heading, iso_label, floppy_label, status, warning);
             buttons.append(close, create);
             template_dialog.append(title, body, buttons);
             document.body.appendChild(template_dialog);
