@@ -76,8 +76,8 @@ export function start_qemu_wasm(options = {}) {
         data_url,
         args = [],
         on_runtime_ready,
-        onExit,
-        onError,
+        onExit: on_exit,
+        onError: on_error,
         module_overrides = {},
     } = options;
 
@@ -105,11 +105,11 @@ export function start_qemu_wasm(options = {}) {
         },
         onExit(status) {
             module_overrides.onExit?.(status);
-            onExit?.(status);
+            on_exit?.(status);
         },
         onAbort(reason) {
             module_overrides.onAbort?.(reason);
-            onError?.(reason instanceof Error ? reason : new Error(String(reason)));
+            on_error?.(reason instanceof Error ? reason : new Error(String(reason)));
         },
     };
 
@@ -118,7 +118,7 @@ export function start_qemu_wasm(options = {}) {
     const script = document.createElement("script");
     script.src = script_url;
     script.async = true;
-    script.onerror = () => onError?.(new Error("Unable to load QEMU-Wasm runtime: " + script_url));
+    script.onerror = () => on_error?.(new Error("Unable to load QEMU-Wasm runtime: " + script_url));
     document.head.appendChild(script);
     return { module: module_config, script };
 }
