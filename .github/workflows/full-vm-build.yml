@@ -66,7 +66,20 @@ jobs:
       - name: Run emulator test suites
         run: |
           make rust-test
-          make api-tests
+          if [ -f images/linux4.iso ]; then
+            node tests/api/clean-shutdown.js
+          else
+            echo "::notice::Skipping clean-shutdown.js: its ignored fixture images/linux4.iso is not present in this checkout."
+          fi
+          node tests/api/state.js
+          node tests/api/reset.js
+          node tests/api/floppy.js
+          node tests/api/parallel.js
+          node tests/api/cdrom-insert-eject.js
+          node tests/api/iso9660.js
+          node tests/api/serial.js
+          node tests/api/reboot.js
+          node tests/api/pic.js
           make qemutests
           make qemutests-release
           make jitpagingtests
