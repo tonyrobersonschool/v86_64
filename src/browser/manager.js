@@ -1360,11 +1360,18 @@ export function init_manager(options)
             iso_label.appendChild(iso_input);
 
             const floppy_label = el("label", "field");
-            floppy_label.appendChild(el("span", "", "Floppy image (optional if using an ISO)"));
+            floppy_label.appendChild(el("span", "", "First floppy image (optional)"));
             const floppy_input = el("input");
             floppy_input.type = "file";
             floppy_input.accept = ".img,.ima,.flp,application/octet-stream";
             floppy_label.appendChild(floppy_input);
+
+            const second_floppy_label = el("label", "field");
+            second_floppy_label.appendChild(el("span", "", "Second floppy image (optional)"));
+            const second_floppy_input = el("input");
+            second_floppy_input.type = "file";
+            second_floppy_input.accept = ".img,.ima,.flp,application/octet-stream";
+            second_floppy_label.appendChild(second_floppy_input);
 
             const disk_label = el("label", "field");
             disk_label.appendChild(el("span", "", "Primary virtual hard drive (GiB)"));
@@ -1436,7 +1443,8 @@ export function init_manager(options)
                 if(!template) return;
                 const iso = iso_input.files && iso_input.files[0];
                 const floppy = floppy_input.files && floppy_input.files[0];
-                if(!iso && !floppy)
+                const second_floppy = second_floppy_input.files && second_floppy_input.files[0];
+                if(!iso && !floppy && !second_floppy)
                 {
                     status.textContent = "Select an ISO or floppy image before creating the VM.";
                     status.className = "hint hint-error";
@@ -1448,11 +1456,14 @@ export function init_manager(options)
                     status.className = "hint hint-error";
                     return;
                 }
-                if(floppy && (!/\.(img|ima|flp)$/i.test(floppy.name) || floppy.size > 2949120))
+                for(const floppy_file of [floppy, second_floppy])
                 {
-                    status.textContent = "The floppy image must be .img, .ima or .flp and no larger than 2.88 MiB.";
-                    status.className = "hint hint-error";
-                    return;
+                    if(floppy_file && (!/\.(img|ima|flp)$/i.test(floppy_file.name) || floppy_file.size > 2949120))
+                    {
+                        status.textContent = "Each floppy image must be .img, .ima or .flp and no larger than 2.88 MiB.";
+                        status.className = "hint hint-error";
+                        return;
+                    }
                 }
 
                 const id = unique_template_id(template);
@@ -1487,8 +1498,8 @@ export function init_manager(options)
                         memory_mb: template.suggestedMemoryMiB,
                         vram_mb: 8,
                         acpi: template.family === "windows",
-                        boot_order: floppy ? (iso ? "cd,fd,hd" : "fd,cd,hd") : (iso ? "cd,hd" : "hd"),
-                        floppy_drives: !!floppy,
+                        boot_order: (floppy || second_floppy) ? (iso ? "cd,fd,hd" : "fd,cd,hd") : (iso ? "cd,hd" : "hd"),
+                        floppy_drives: !!(floppy || second_floppy),
                         net_device_type: "ne2k",
                     },
                     media: {},
@@ -1504,6 +1515,11 @@ export function init_manager(options)
                 {
                     profile["media"]["fda"] = { url: "local-" + id + ".img" };
                     local.fda = floppy;
+                }
+                if(second_floppy)
+                {
+                    profile["media"]["fdb"] = { url: "local-" + id + "-2.img" };
+                    local.fdb = second_floppy;
                 }
                 profile["media"]["hda"] = { url: "local-" + id + "-disk.img", size: disk_size * 1024 * 1024 * 1024, async: true };
                 if(second_disk_size !== null)
@@ -1545,6 +1561,12 @@ export function init_manager(options)
                         createdMediaIds.push(media.id);
                         refs[id].fda = { mediaId: media.id };
                     }
+                    if(second_floppy)
+                    {
+                        const media = await media_library.put(second_floppy, "installer-floppy");
+                        createdMediaIds.push(media.id);
+                        refs[id].fdb = { mediaId: media.id };
+                    }
                     refs[id].hda = { diskId: disk.id };
                     if(second_disk_size !== null)
                     {
@@ -1581,7 +1603,7 @@ export function init_manager(options)
                 }
             };
 
-            body.append(intro, picker_label, arch_label, preview, disk_label, second_disk_label, media_heading, iso_label, floppy_label, status, warning);
+            body.append(intro, picker_label, arch_label, preview, disk_label, second_disk_label, media_heading, iso_label, floppy_label, second_floppy_label, status, warning);
             buttons.append(close, create);
             template_dialog.append(title, body, buttons);
             document.body.appendChild(template_dialog);
