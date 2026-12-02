@@ -46,7 +46,7 @@ let lastIdleFrameId = 0;
 let nextExpectedBlitTime = 0;
 let moduleOverrides;
 let diskBytes;
-let diskName = "System753.img";
+const diskName = "MacintoshDisk.img";
 
 self.addEventListener("message", event => {
   const data = event.data || {};
@@ -159,21 +159,18 @@ async function startEmulator(data) {
   }
 
   if (!(data.romBuffer instanceof ArrayBuffer) || !(data.diskBuffer instanceof ArrayBuffer)) {
-    throw new Error("The ROM or System 7.5.3 disk image was not received. Choose both files again.");
+    throw new Error("The ROM or disk image was not received. Choose both files again.");
   }
 
   const romBytes = new Uint8Array(data.romBuffer);
   diskBytes = new Uint8Array(data.diskBuffer);
 
   if (![512 * 1024, 1024 * 1024].includes(romBytes.byteLength)) {
-    throw new Error("Unsupported Macintosh ROM size: " + romBytes.byteLength.toLocaleString() + " bytes. Choose a 512 KB or 1 MB 68k Mac ROM.");
+    throw new Error("Unsupported Macintosh ROM size: " + romBytes.byteLength.toLocaleString() + " bytes. Choose a Basilisk II-compatible 512 KB or 1 MB 68k Mac ROM.");
   }
-  const romVersion = (romBytes[8] << 8) | romBytes[9];
-  const isClassicRom = romVersion === 0x0276 && romBytes.byteLength === 512 * 1024;
-  const is32BitCleanMacRom = romVersion === 0x067c;
-  if (!isClassicRom && !is32BitCleanMacRom) {
-    throw new Error("This does not appear to be a supported Basilisk II Macintosh ROM. The ROM header is not a recognized 68k Mac ROM signature.");
-  }
+  // ROM signatures vary across compatible 68k machines. Keep the safe size gate,
+  // then let Basilisk II validate the selected ROM during initialization.
+  const isClassicRom = romBytes.byteLength === 512 * 1024;
   if (diskBytes.byteLength < 1024 * 1024) {
     throw new Error("The selected disk image is unexpectedly small.");
   }
