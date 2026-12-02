@@ -36,18 +36,18 @@ button:disabled{opacity:.45;cursor:not-allowed}
 <body>
 <main>
   <h1>Classic Macintosh</h1>
-  <p>Run a classic 68k Macintosh. Select a compatible Macintosh ROM and a Mac OS disk image. The emulator checks the ROM before starting.</p>
+  <p>Run a classic 68k Macintosh. Select a compatible Macintosh ROM and a bootable Mac OS disk image for that ROM. The emulator checks basic ROM size and lets Basilisk II determine compatibility at startup.</p>
 
   <div class="panel">
     <label for="rom">1. Select a Macintosh ROM</label>
     <input id="rom" type="file" accept=".rom,.ROM,.bin,.BIN,application/octet-stream">
-    <small id="rom-info">Supported Basilisk II ROMs: 512 KB or 1 MB 68k Macintosh ROM images (not PowerPC ROMs).</small>
+    <small id="rom-info">Basilisk II accepts compatible 68k Macintosh ROM images (typically 512 KB or 1 MB). PowerPC ROMs are not compatible.</small>
   </div>
 
   <div class="panel">
-    <label for="disk">2. Select the System 7.5.3 disk image</label>
-    <input id="disk" type="file" accept=".iso,.dsk,.img,application/octet-stream">
-    <small id="disk-info">Select a Mac OS disk image (.iso, .dsk, or .img).</small>
+    <label for="disk">2. Select a compatible Mac OS disk image</label>
+    <input id="disk" type="file" accept=".iso,.dsk,.img,.ima,.hfv,.hfs,.raw,.cdr,.toast,.bin,application/octet-stream">
+    <small id="disk-info">Select a bootable disk image for the chosen ROM and Mac model. Common raw image formats include .dsk, .img, .iso, and .hfv.</small>
   </div>
 
   <p class="notice">Privacy: both files are read locally by your browser and passed directly to the emulator worker. They are not uploaded to the hosting site. Disk changes exist only in memory and are discarded when the test is closed or refreshed. Basilisk II supports classic 68k Macs only; PowerPC and newer Mac ROMs are not compatible.</p>
@@ -132,14 +132,9 @@ let romIsSupported = false;
 let romValidationToken = 0;
 async function inspectMacRom(file) {
   if (!file || ![524288, 1048576].includes(file.size)) {
-    return { ok: false, message: "Unsupported ROM size. Basilisk II needs a 512 KB or 1 MB compatible 68k Mac ROM." };
+    return { ok: false, message: "Unsupported ROM size. Choose a Basilisk II-compatible 68k Mac ROM (typically 512 KB or 1 MB)." };
   }
-  const header = new Uint8Array(await file.slice(8, 10).arrayBuffer());
-  if (header.length !== 2) return { ok: false, message: "The ROM file is incomplete." };
-  const version = (header[0] << 8) | header[1];
-  if (version === 0x067c) return { ok: true, message: "Recognized 32-bit-clean Macintosh ROM (" + formatSize(file.size) + ")." };
-  if (version === 0x0276 && file.size === 524288) return { ok: true, message: "Recognized classic Macintosh ROM (512 KB)." };
-  return { ok: false, message: "This file does not have a supported Basilisk II Macintosh ROM signature. Choose a compatible 68k Mac ROM, not a PC BIOS or PowerPC ROM." };
+  return { ok: true, message: "ROM size accepted (" + formatSize(file.size) + "). Basilisk II will determine whether this ROM is compatible when it starts." };
 }
 async function updateFiles() {
   const token = ++romValidationToken;
@@ -162,7 +157,7 @@ async function updateFiles() {
   }
   document.getElementById("disk-info").textContent = disk
     ? disk.name + " — " + formatSize(disk.size)
-    : "Select a Mac OS disk image (.iso, .dsk, or .img).";
+    : "Select a bootable disk image compatible with the chosen ROM and Mac model.";
   bootButton.disabled = !(rom && romIsSupported && disk && disk.size >= 1024 * 1024) || !window.crossOriginIsolated;
 }
 romInput.addEventListener("change", updateFiles);
