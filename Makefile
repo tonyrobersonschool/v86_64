@@ -104,7 +104,7 @@ BROWSER_FILES=screen.js gpu_screen.js keyboard.js mouse.js speaker.js serial.js 
 	      inbrowser_network.js fake_network.js wisp_network.js fetch_network.js \
           print_stats.js filestorage.js modem.js machines.js \
           checker-vm/templates.js checker-vm/session-manager.js checker-vm/storage-manager.js \
-          checker-vm/keyboard-bridge.js checker-vm/recovery.js checker-vm/macintosh-profiles.js checker-vm/index.js local-media.js manager.js
+          checker-vm/keyboard-bridge.js checker-vm/recovery.js checker-vm/macintosh-profiles.js checker-vm/qemu-wasm.js checker-vm/index.js local-media.js manager.js
 
 RUST_FILES=$(shell find src/rust/ -name '*.rs') $(INSTRUCTION_TABLES)
 
