@@ -6,7 +6,7 @@
 
 import { download } from "../lib.js";
 import { CHECKER_MACINTOSH_PROFILES } from "./checker-vm/macintosh-profiles.js";
-import { CHECKER_VM_TEMPLATES, MediaLibrary, create_virtual_disk, open_virtual_disk } from "./checker-vm/index.js";
+import { CHECKER_VM_TEMPLATES, MediaLibrary, create_virtual_disk, open_virtual_disk, delete_virtual_disk } from "./checker-vm/index.js";
 import {
     PROFILE_SCHEMA, load_catalogue, load_imported, save_imported, load_overrides, save_overrides,
     parse_profile_text, validate_profile, normalize_profile, profile_media, probe_url, media_label,
@@ -1519,9 +1519,12 @@ export function init_manager(options)
                 }
                 create.disabled = true;
                 create.textContent = "Creating…";
+                const createdDiskIds = [];
+                const createdMediaIds = [];
                 try
                 {
                     const disk = await create_virtual_disk({ name: template.name + " virtual disk", size_gib: disk_size });
+                    createdDiskIds.push(disk.id);
                     local.hda = await open_virtual_disk(disk.id);
                     local.hda.onerror = (error, operation) => toast(
                         "Virtual disk " + operation + " failed. Stop this VM before continuing; the disk operation was not confirmed as successful. " +
@@ -1530,12 +1533,23 @@ export function init_manager(options)
                     );
                     const refs = read_local_media_refs();
                     refs[id] = refs[id] || {};
-                    if(iso) refs[id].cdrom = { mediaId: (await media_library.put(iso, "installer-iso")).id };
-                    if(floppy) refs[id].fda = { mediaId: (await media_library.put(floppy, "installer-floppy")).id };
+                    if(iso)
+                    {
+                        const media = await media_library.put(iso, "installer-iso");
+                        createdMediaIds.push(media.id);
+                        refs[id].cdrom = { mediaId: media.id };
+                    }
+                    if(floppy)
+                    {
+                        const media = await media_library.put(floppy, "installer-floppy");
+                        createdMediaIds.push(media.id);
+                        refs[id].fda = { mediaId: media.id };
+                    }
                     refs[id].hda = { diskId: disk.id };
                     if(second_disk_size !== null)
                     {
                         const second_disk = await create_virtual_disk({ name: template.name + " second virtual disk", size_gib: second_disk_size });
+                        createdDiskIds.push(second_disk.id);
                         local.hdb = await open_virtual_disk(second_disk.id);
                         local.hdb.onerror = local.hda.onerror;
                         refs[id].hdb = { diskId: second_disk.id };
@@ -1544,10 +1558,22 @@ export function init_manager(options)
                     local_files.set(id, local);
                     import_profiles([profile]);
                     template_dialog.close();
-                    toast("Created " + template.name + " with a " + disk_size + " GiB persistent virtual disk.", "ok");
+                    toast("Created " + template.name + " with " + disk_size + " GiB" + (second_disk_size !== null ? " + " + second_disk_size + " GiB" : "") + " persistent virtual disk" + (second_disk_size !== null ? "s." : "."), "ok");
                 }
                 catch(error)
                 {
+                    for(const diskId of createdDiskIds)
+                    {
+                        try { await delete_virtual_disk(diskId); } catch(cleanupError) { console.error("Could not clean up failed template disk", cleanupError); }
+                    }
+                    for(const mediaId of createdMediaIds)
+                    {
+                        try { await media_library.remove(mediaId); } catch(cleanupError) { console.error("Could not clean up failed template media", cleanupError); }
+                    }
+                    const refs = read_local_media_refs();
+                    delete refs[id];
+                    write_local_media_refs(refs);
+                    local_files.delete(id);
                     status.textContent = "Storage creation failed: " + error.message;
                     status.className = "hint hint-error";
                     create.disabled = false;
