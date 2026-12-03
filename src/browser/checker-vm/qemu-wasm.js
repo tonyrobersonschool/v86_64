@@ -12,14 +12,16 @@ export const QEMU_CONFIG_CAPABILITIES = Object.freeze({
     cpuCores: true,
     bootOrder: true,
     uefiFirmwarePicker: false,
-    jitCache: false,
-    architectures: Object.freeze(["x86_64", "aarch64", "ppc", "ppc64"]),
+    jitCache: true,
+    architectures: Object.freeze(["x86_64", "aarch64", "m68k", "ppc", "ppc64", "riscv64"]),
 });
 export const QEMU_TARGETS = Object.freeze({
     x86_64: { binary: "qemu-system-x86_64", machine: "q35", label: "x86_64 (Intel/AMD)" },
     aarch64: { binary: "qemu-system-aarch64", machine: "virt", label: "ARM64 (AArch64)" },
+    m68k: { binary: "qemu-system-m68k", machine: "q800", label: "Motorola 68k" },
     ppc: { binary: "qemu-system-ppc", machine: "mac99", label: "PowerPC 32-bit" },
     ppc64: { binary: "qemu-system-ppc64", machine: "pseries", label: "PowerPC 64-bit" },
+    riscv64: { binary: "qemu-system-riscv64", machine: "virt", label: "RISC-V 64-bit" },
 });
 
 function safe_path(value, label) {
@@ -43,11 +45,16 @@ export function build_qemu_args(options = {}) {
     if(!Number.isInteger(cpu_cores) || cpu_cores < 1 || cpu_cores > 256) {
         throw new RangeError("cpu_cores must be an integer between 1 and 256");
     }
+    const jit_cache_mib = o.jit_cache_mib === undefined ? 64 : o.jit_cache_mib;
+    if(!Number.isInteger(jit_cache_mib) || jit_cache_mib < 1 || jit_cache_mib > 4096) {
+        throw new RangeError("jit_cache_mib must be an integer between 1 and 4096");
+    }
     const boot_order = o.boot_order === undefined ? null : o.boot_order;
     if(boot_order !== null && (typeof boot_order !== "string" || !/^[a-z]+(?:,[a-z]+)*$/.test(boot_order))) {
         throw new TypeError("boot_order must be a comma-separated QEMU boot-device order, such as cd,hd");
     }
-    const args = ["-machine", machine, "-m", String(memory_mib), "-cpu", o.cpu || "max", "-smp", String(cpu_cores)];
+    const args = ["-machine", machine, "-m", String(memory_mib), "-cpu", o.cpu || "max", "-smp", String(cpu_cores),
+        "-accel", "tcg,tb-size=" + String(jit_cache_mib)];
     if(boot_order) args.push("-boot", "order=" + boot_order);
     if(o.cdrom) args.push("-drive", "file=" + safe_path(o.cdrom, "cdrom") + ",media=cdrom,if=ide,readonly=on");
     let index = 0;
