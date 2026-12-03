@@ -50,7 +50,9 @@ $("arch").addEventListener("change",()=>{
 $("start").addEventListener("click",async()=>{
  const file=$("iso").files[0];
  const diskFile=$("disk").files[0];
- const bootDevice=$("bootdev").value;\n if(bootDevice==="cdrom"&&!file){status("Choose a CD/DVD ISO for the selected boot device.",true);return;}\n if(bootDevice==="disk"&&!diskFile){status("Choose a hard disk image for the selected boot device.",true);return;}
+ const bootDevice=$("bootdev").value;
+ if(bootDevice==="cdrom"&&!file){status("Choose a CD/DVD ISO for the selected boot device.",true);return;}
+ if(bootDevice==="disk"&&!diskFile){status("Choose a hard disk image for the selected boot device.",true);return;}
  const cores=Number($("cores").value);const memory=Number($("memory").value);const jit=Number($("jit").value);
  if(!Number.isInteger(cores)||cores<1||cores>16){status("CPU cores must be between 1 and 16.",true);return;}
  if(!Number.isInteger(memory)||memory<64||memory>16384){status("Memory must be between 64 and 16384 MiB.",true);return;}
