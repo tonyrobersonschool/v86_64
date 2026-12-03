@@ -1043,7 +1043,7 @@ export function init_manager(options)
             const comment_len = directory.getUint16(pos + 32, true);
             const local_offset = directory.getUint32(pos + 42, true);
             const name = new TextDecoder().decode(new Uint8Array(directory.buffer, directory.byteOffset + pos + 46, name_len));
-            if(/\\.iso$/i.test(name))
+            if(/\.iso$/i.test(name))
             {
                 if(selected) throw new Error("ZIP contains more than one ISO; select the intended ISO directly.");
                 selected = { method, compressed_size, uncompressed_size, local_offset, name };
@@ -1521,12 +1521,6 @@ export function init_manager(options)
                 if(iso && !/\.(iso|zip)$/i.test(iso.name))
                 {
                     status.textContent = "Select an ISO, or a ZIP archive containing exactly one ISO.";
-                    status.className = "hint hint-error";
-                    return;
-                }
-                if(template.id === "windows-95" && !floppy && !second_floppy)
-                {
-                    status.textContent = "This Windows 95B CD is not bootable by itself. Attach a compatible boot floppy image as well as the CD.";
                     status.className = "hint hint-error";
                     return;
                 }
