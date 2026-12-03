@@ -104,7 +104,7 @@ export function build_qemu_args(options = {}) {
  * staged in MEMFS before QEMU starts; it is never uploaded to a server.
  * @suppress {checkTypes}
  */
-export function start_qemu_wasm(options = {}) {
+export async function start_qemu_wasm(options = {}) {
     const o = options;
     const script_url = safe_path(o.script_url, "script_url");
     const wasm_url = safe_path(o.wasm_url, "wasm_url");
@@ -148,22 +148,26 @@ export function start_qemu_wasm(options = {}) {
         },
     };
     globalThis.Module = module_config;
-    const script = document.createElement("script");
-    const loader = o.data_loader_url ? document.createElement("script") : null;
-    const load_runtime = () => {
-        script.src = script_url;
-        script.async = true;
-        script.onerror = () => o.onError?.(new Error("Unable to load QEMU-Wasm runtime: " + script_url));
-        document.head.appendChild(script);
-    };
-    if(loader) {
+    let loader = null;
+    if(o.data_loader_url) {
+        loader = document.createElement("script");
         loader.src = o.data_loader_url;
         loader.async = false;
-        loader.onerror = () => o.onError?.(new Error("Unable to load QEMU-Wasm data package: " + o.data_loader_url));
-        loader.onload = load_runtime;
-        document.head.appendChild(loader);
-    } else {
-        load_runtime();
+        await new Promise((resolve, reject) => {
+            loader.onload = resolve;
+            loader.onerror = () => reject(new Error("Unable to load QEMU-Wasm data package: " + o.data_loader_url));
+            document.head.appendChild(loader);
+        });
     }
-    return { module: module_config, script, loader };
+    try {
+        // This build uses Emscripten EXPORT_ES6=1, which emits a module factory.
+        const imported = await import(script_url);
+        const factory = imported.default || imported;
+        if(typeof factory !== "function") throw new Error("QEMU-Wasm module did not export an Emscripten factory.");
+        const instance = await factory(module_config);
+        return { module: module_config, instance, loader };
+    } catch(error) {
+        o.onError?.(error);
+        throw error;
+    }
 }
