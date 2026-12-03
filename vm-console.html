@@ -32,9 +32,12 @@
 import { build_qemu_args, start_qemu_wasm, QEMU_TARGETS } from "./src/browser/checker-vm/qemu-wasm.js";
 const $=id=>document.getElementById(id);let runtime=null;let running=false;
 function status(s,error=false){$("status").textContent=s;$("status").classList.toggle("error",error)}
-function log(s){const p=$("log");if(p.textContent==="The runtime will report startup output and boot errors here.")p.textContent="";p.textContent+=String(s)+"\n";p.scrollTop=p.scrollHeight}
-function hasBootMedia(){return Boolean($("iso").files[0]||$("disk").files[0])}\nfunction setRunning(v){running=v;$("start").disabled=v||!hasBootMedia();$("stop").disabled=!v;$("dot").classList.toggle("live",v);$("state").textContent=v?"Starting / running":"Powered off"}
-$("iso").addEventListener("change",()=>{$("start").disabled=running||!hasBootMedia();status($("iso").files[0]?"ISO selected: "+$("iso").files[0].name+" ("+Math.ceil($("iso").files[0].size/1048576)+" MiB)":hasBootMedia()?"Hard disk selected.":"Select an ISO or disk image to enable Start.")});\n$("disk").addEventListener("change",()=>{$("start").disabled=running||!hasBootMedia();status(hasBootMedia()?"Boot media selected.":"Select an ISO or disk image to enable Start.")});
+function log(s){const p=$("log");if(p.textContent==="The runtime will report startup output and boot errors here.")p.textContent="";p.textContent+=String(s)+"
+";p.scrollTop=p.scrollHeight}
+function hasBootMedia(){return Boolean($("iso").files[0]||$("disk").files[0])}
+function setRunning(v){running=v;$("start").disabled=v||!hasBootMedia();$("stop").disabled=!v;$("dot").classList.toggle("live",v);$("state").textContent=v?"Starting / running":"Powered off"}
+$("iso").addEventListener("change",()=>{$("start").disabled=running||!hasBootMedia();status($("iso").files[0]?"ISO selected: "+$("iso").files[0].name+" ("+Math.ceil($("iso").files[0].size/1048576)+" MiB)":hasBootMedia()?"Hard disk selected.":"Select an ISO or disk image to enable Start.")});
+$("disk").addEventListener("change",()=>{$("start").disabled=running||!hasBootMedia();status(hasBootMedia()?"Boot media selected.":"Select an ISO or disk image to enable Start.")});
 $("arch").addEventListener("change",()=>{
  $("arch-label").textContent=$("arch").value;
  const isX86=$("arch").value==="x86_64";
@@ -42,14 +45,16 @@ $("arch").addEventListener("change",()=>{
 });
 
 $("start").addEventListener("click",async()=>{
- const file=$("iso").files[0];if(!file)return;
+ const file=$("iso").files[0];
  const diskFile=$("disk").files[0];
+ if(!file&&!diskFile){status("Select an ISO or hard disk image first.",true);return;}
  const cores=Number($("cores").value);
  if(!Number.isInteger(cores)||cores<1||cores>16){status("CPU cores must be between 1 and 16.",true);return;}
  $("start").disabled=true;$("log").textContent="";setRunning(true);status("Reading ISO into browser memory…");
  try{
-  const bytes=new Uint8Array(await file.arrayBuffer());const arch=$("arch").value;
-  const staged=[{path:"/media/boot.iso",data:bytes}];
+  const arch=$("arch").value;
+  const staged=[];
+  if(file)staged.push({path:"/media/boot.iso",data:new Uint8Array(await file.arrayBuffer())});
   const disks=[];
   if(diskFile){staged.push({path:"/media/system-disk.img",data:new Uint8Array(await diskFile.arrayBuffer())});disks.push({interface:$("diskif").value,path:"/media/system-disk.img",format:"raw"});}
   const extra=$("extra").value.trim()?$("extra").value.trim().split(/\s+/):[];
