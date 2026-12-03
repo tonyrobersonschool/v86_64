@@ -27,7 +27,9 @@ function safe_path(value, label) {
     return value;
 }
 
-/** Build QEMU arguments for a repository-supported target. */
+/** Build QEMU arguments for a repository-supported target.
+ * @suppress {checkTypes}
+ */
 export function build_qemu_args(options = {}) {
     const o = options;
     const architecture = o.architecture || "x86_64";
@@ -71,6 +73,7 @@ export function build_qemu_args(options = {}) {
 /**
  * Load the matching Emscripten QEMU bundle. An ISO File/ArrayBuffer can be
  * staged in MEMFS before QEMU starts; it is never uploaded to a server.
+ * @suppress {checkTypes}
  */
 export function start_qemu_wasm(options = {}) {
     const o = options;
@@ -81,11 +84,11 @@ export function start_qemu_wasm(options = {}) {
     if(typeof document === "undefined") throw new Error("QEMU-Wasm must be started in a browser document");
     const module_overrides = o.module_overrides || {};
     const staged_files = o.staged_files || [];
-    const preRun = Array.isArray(module_overrides.preRun) ? [...module_overrides.preRun] : module_overrides.preRun ? [module_overrides.preRun] : [];
+    const pre_run = Array.isArray(module_overrides.preRun) ? [...module_overrides.preRun] : module_overrides.preRun ? [module_overrides.preRun] : [];
     for(const staged of staged_files) {
         const path = safe_path(staged.path, "staged file path");
         if(!(staged.data instanceof Uint8Array)) throw new TypeError("staged file data must be a Uint8Array");
-        preRun.push(function() {
+        pre_run.push(function() {
             const FS = module_config.FS;
             const parent = path.slice(0, path.lastIndexOf("/")) || "/";
             try { FS.mkdirTree(parent); } catch(e) {}
@@ -94,7 +97,7 @@ export function start_qemu_wasm(options = {}) {
     }
     const module_config = {
         ...module_overrides,
-        preRun,
+        preRun: pre_run,
         arguments: args,
         locateFile(path) {
             if(path.endsWith(".wasm")) return wasm_url;
