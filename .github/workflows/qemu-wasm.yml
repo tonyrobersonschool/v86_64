@@ -124,11 +124,20 @@ jobs:
         run: |
           set -euxo pipefail
           mkdir -p pack
-          for firmware in bios-256k.bin vgabios-stdvga.bin kvmvapic.bin linuxboot_dma.bin; do
+          for firmware in bios-256k.bin vgabios-stdvga.bin kvmvapic.bin linuxboot_dma.bin openbios-ppc slof.bin opensbi-riscv64-generic-fw_dynamic.bin; do
             if [ -f "qemu-wasm-src/pc-bios/$firmware" ]; then
               cp "qemu-wasm-src/pc-bios/$firmware" pack/
             fi
           done
+          python3 - <<'PY'
+          import bz2
+          from pathlib import Path
+          bios = Path("qemu-wasm-src/pc-bios")
+          for name in ("edk2-x86_64-code.fd", "edk2-aarch64-code.fd", "edk2-risc-code.fd"):
+              source = bios / (name + ".bz2")
+              if source.exists():
+                  (Path("pack") / name).write_bytes(bz2.decompress(source.read_bytes()))
+          PY
           docker cp pack checker-qemu-build:/pack
           docker exec checker-qemu-build /bin/sh -lc \
             "/emsdk/upstream/emscripten/tools/file_packager.py /build/$QEMU_BINARY.data --preload /pack > /build/load.js"
