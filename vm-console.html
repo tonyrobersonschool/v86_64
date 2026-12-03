@@ -50,7 +50,9 @@ $("arch").addEventListener("change",()=>{
  if($("uefi").disabled)$("uefi").checked=false;
  $("memory").max=arch==="m68k"?"1024":"16384";if(Number($("memory").value)>Number($("memory").max))$("memory").value=$("memory").max;
  $("cores").max=arch==="m68k"?"1":"16";if(Number($("cores").value)>Number($("cores").max))$("cores").value=$("cores").max;
- $("machine").innerHTML=isX86?'<option value="q35">Q35 / ICH9 (modern PC)</option><option value="pc">i440FX / PIIX3 (legacy PC)</option>':'<option value="'+QEMU_TARGETS[arch].machine+'">'+QEMU_TARGETS[$("arch").value].machine+' (default)</option>';
+ $("machine").innerHTML=isX86?'<option value="q35">Q35 / ICH9 (modern PC)</option><option value="pc">i440FX / PIIX3 (legacy PC)</option>':'<option value="'+QEMU_TARGETS[arch].machine+'">'+QEMU_TARGETS[arch].machine+' (default)</option>';
+ $("diskif").innerHTML=arch==="m68k"?'<option value="scsi">SCSI (Quadra 800)</option>':'<option value="ide">IDE</option><option value="scsi">SCSI</option><option value="nvme">NVMe</option><option value="virtio">VirtIO</option>';
+ if(arch==="m68k")$("diskif").value="scsi";
 });
 
 $("start").addEventListener("click",async()=>{
