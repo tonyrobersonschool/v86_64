@@ -14,11 +14,16 @@
 <div class="layout">
 <section class="panel"><h2>Machine configuration</h2>
 <div class="field"><label for="arch">Architecture</label><select id="arch"><option value="x86_64">x86_64 · Intel / AMD</option><option value="aarch64">AArch64 · ARM 64-bit</option><option value="ppc">PowerPC · 32-bit</option><option value="ppc64">PowerPC · 64-bit</option></select></div>
+<div class="field"><label for="machine">Machine / chipset</label><select id="machine"><option value="q35">Q35 / ICH9 (modern PC)</option><option value="pc">i440FX / PIIX3 (legacy PC)</option></select></div>
 <div class="field"><label for="memory">Memory (MiB)</label><select id="memory"><option>512</option><option selected>1024</option><option>2048</option><option>4096</option></select></div>
-<div class="field"><label for="iso">Boot ISO (local file)</label><input id="iso" type="file" accept=".iso,.img,.bin,application/octet-stream"></div>
-<div class="field"><label for="extra">Optional QEMU arguments (advanced)</label><input id="extra" placeholder="-machine ... (optional)"></div>
+<div class="field"><label for="cores">CPU cores</label><input id="cores" type="number" min="1" max="16" value="1"></div>
+<div class="field"><label for="boot">Boot order</label><select id="boot"><option value="d">CD/DVD first</option><option value="c">Hard disk first</option><option value="dc">CD/DVD, then hard disk</option><option value="cd">Hard disk, then CD/DVD</option></select></div>
+<div class="field"><label for="iso">Boot CD/DVD ISO (local file)</label><input id="iso" type="file" accept=".iso,.img,.bin,application/octet-stream"></div>
+<div class="field"><label for="disk">Optional hard disk image (local file)</label><input id="disk" type="file" accept=".img,.raw,.qcow2,application/octet-stream"></div>
+<div class="field"><label for="diskif">Hard disk interface</label><select id="diskif"><option value="ide">IDE (legacy-compatible)</option><option value="scsi">SCSI</option><option value="nvme">NVMe</option><option value="virtio">VirtIO</option></select></div>
+<div class="field"><label for="extra">Optional QEMU arguments (advanced)</label><input id="extra" placeholder="Extra arguments (optional)"></div>
 <div class="actions"><button id="start" class="primary" disabled>▶ Start VM</button><button id="stop" disabled>■ Stop</button><button id="clear">Clear log</button></div>
-<p class="note">The ISO is read locally in this tab; it is not uploaded. Boot success depends on whether the guest OS supports the selected emulated machine. This first console runner does not yet provide a graphical VGA display, audio, networking, or persistent virtual disks.</p>
+<p class="note">Media is read locally in this tab and is not uploaded. Settings are passed to QEMU at launch. JIT Cache and UEFI firmware selection are not exposed because this QEMU-WASM build does not provide verified controls for them. The current console remains serial-only; graphical display, audio, networking, and persistent disk creation are not yet integrated.</p>
 <div id="status" class="status" role="status">Select an ISO to enable Start.</div>
 </section>
 <section class="panel"><h2>VM console</h2><div class="screen"><div class="screen-head"><span id="dot" class="dot"></span><span id="state">Powered off</span><span style="margin-left:auto" id="arch-label">x86_64</span></div><pre id="log">The runtime will report startup output and boot errors here.</pre></div></section>
@@ -30,17 +35,28 @@ function status(s,error=false){$("status").textContent=s;$("status").classList.t
 function log(s){const p=$("log");if(p.textContent==="The runtime will report startup output and boot errors here.")p.textContent="";p.textContent+=String(s)+"\n";p.scrollTop=p.scrollHeight}
 function setRunning(v){running=v;$("start").disabled=v||!$("iso").files[0];$("stop").disabled=!v;$("dot").classList.toggle("live",v);$("state").textContent=v?"Starting / running":"Powered off"}
 $("iso").addEventListener("change",()=>{$("start").disabled=running||!$("iso").files[0];status($("iso").files[0]?"ISO selected: "+$("iso").files[0].name+" ("+Math.ceil($("iso").files[0].size/1048576)+" MiB)":"Select an ISO to enable Start.")});
-$("arch").addEventListener("change",()=>{$("arch-label").textContent=$("arch").value});
+$("arch").addEventListener("change",()=>{
+ $("arch-label").textContent=$("arch").value;
+ const isX86=$("arch").value==="x86_64";
+ $("machine").innerHTML=isX86?'<option value="q35">Q35 / ICH9 (modern PC)</option><option value="pc">i440FX / PIIX3 (legacy PC)</option>':'<option value="'+QEMU_TARGETS[$("arch").value].machine+'">'+QEMU_TARGETS[$("arch").value].machine+' (default)</option>';
+});
+
 $("start").addEventListener("click",async()=>{
  const file=$("iso").files[0];if(!file)return;
+ const diskFile=$("disk").files[0];
+ const cores=Number($("cores").value);
+ if(!Number.isInteger(cores)||cores<1||cores>16){status("CPU cores must be between 1 and 16.",true);return;}
  $("start").disabled=true;$("log").textContent="";setRunning(true);status("Reading ISO into browser memory…");
  try{
   const bytes=new Uint8Array(await file.arrayBuffer());const arch=$("arch").value;
+  const staged=[{path:"/media/boot.iso",data:bytes}];
+  const disks=[];
+  if(diskFile){staged.push({path:"/media/system-disk.img",data:new Uint8Array(await diskFile.arrayBuffer())});disks.push({interface:$("diskif").value,path:"/media/system-disk.img",format:"raw"});}
   const extra=$("extra").value.trim()?$("extra").value.trim().split(/\s+/):[];
-  const args=build_qemu_args({architecture:arch,memory_mib:Number($("memory").value),cdrom:"/media/boot.iso",extra_args:["-boot","d","-nographic","-serial","stdio","-monitor","none",...extra]});
+  const args=build_qemu_args({architecture:arch,machine:$("machine").value,memory_mib:Number($("memory").value),cpu_cores:cores,boot_order:$("boot").value,cdrom:"/media/boot.iso",disks,extra_args:["-nographic","-serial","stdio","-monitor","none",...extra]});
   const base="./qemu-wasm/"+arch+"/";const binary=QEMU_TARGETS[arch].binary;
   status("Loading "+arch+" QEMU-Wasm runtime…");
-  runtime=start_qemu_wasm({script_url:base+"out.js",wasm_url:base+binary+".wasm",worker_url:base+binary+".worker.js",data_url:base+binary+".data",args,staged_files:[{path:"/media/boot.iso",data:bytes}],module_overrides:{print:log,printErr:s=>{log(s);},onRuntimeInitialized:()=>{status("QEMU runtime initialized. Guest boot is in progress.");log("Runtime initialized.");}},onError:e=>{status("QEMU error: "+(e.message||e),true);log("ERROR: "+(e.stack||e));setRunning(false)},onExit:code=>{status("QEMU exited with status "+code,true);setRunning(false)}});
+  runtime=start_qemu_wasm({script_url:base+"out.js",wasm_url:base+binary+".wasm",worker_url:base+binary+".worker.js",data_url:base+binary+".data",args,staged_files:staged,module_overrides:{print:log,printErr:s=>{log(s);},onRuntimeInitialized:()=>{status("QEMU runtime initialized. Guest boot is in progress.");log("Runtime initialized.");}},onError:e=>{status("QEMU error: "+(e.message||e),true);log("ERROR: "+(e.stack||e));setRunning(false)},onExit:code=>{status("QEMU exited with status "+code,true);setRunning(false)}});
   status("Runtime script requested. Waiting for QEMU startup…");
  }catch(e){status("Could not start VM: "+(e.message||e),true);log(e.stack||e);setRunning(false)}
 });
