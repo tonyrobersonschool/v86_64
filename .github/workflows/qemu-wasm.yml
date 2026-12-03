@@ -7,6 +7,7 @@ on:
       - feature/integrated-macintosh-support
       - feature/qemu-wasm-backend-integration
       - feature/qemu-wasm-site-runtime-integration
+      - feature/qemu-wasm-hardware-config
     paths:
       - '.github/workflows/qemu-wasm.yml'
       - 'qemu/**'
