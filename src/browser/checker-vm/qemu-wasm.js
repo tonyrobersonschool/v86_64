@@ -53,8 +53,9 @@ export function build_qemu_args(options = {}) {
     if(boot_order !== null && (typeof boot_order !== "string" || !/^[a-z]+(?:,[a-z]+)*$/.test(boot_order))) {
         throw new TypeError("boot_order must be a comma-separated QEMU boot-device order, such as cd,hd");
     }
-    const args = ["-machine", machine, "-m", String(memory_mib), "-cpu", o.cpu || "max", "-smp", String(cpu_cores),
+    const args = ["-machine", machine, "-m", String(memory_mib), "-smp", String(cpu_cores),
         "-accel", "tcg,tb-size=" + String(jit_cache_mib)];
+    if(o.cpu) args.push("-cpu", o.cpu);
     if(boot_order) args.push("-boot", "order=" + boot_order);
     if(o.cdrom) args.push("-drive", "file=" + safe_path(o.cdrom, "cdrom") + ",media=cdrom,if=ide,readonly=on");
     let index = 0;
