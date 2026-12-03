@@ -19,7 +19,7 @@
 <div class="field"><label for="cores">CPU cores</label><input id="cores" type="number" min="1" max="16" value="1"></div>
 <div class="field"><label for="boot">Boot order</label><select id="boot"><option value="d">CD/DVD only / first</option><option value="c">Hard disk only / first</option><option value="dc">CD/DVD, then hard disk</option><option value="cd">Hard disk, then CD/DVD</option></select></div>
 <div class="field"><label for="iso">Boot CD/DVD ISO (local file)</label><input id="iso" type="file" accept=".iso,.img,.bin,application/octet-stream"></div>
-<div class="field"><label for="disk">Optional hard disk image (local file)</label><input id="disk" type="file" accept=".img,.raw,.qcow2,application/octet-stream"></div>
+<div class="field"><label for="disk">Optional hard disk image (local file)</label><input id="disk" type="file" accept=".img,.raw,application/octet-stream"></div>
 <div class="field"><label for="diskif">Hard disk interface</label><select id="diskif"><option value="ide">IDE (legacy-compatible)</option><option value="scsi">SCSI</option><option value="nvme">NVMe</option><option value="virtio">VirtIO</option></select></div>
 <div class="field"><label for="extra">Optional QEMU arguments (advanced)</label><input id="extra" placeholder="Extra arguments (optional)"></div>
 <div class="actions"><button id="start" class="primary" disabled>▶ Start VM</button><button id="stop" disabled>■ Stop</button><button id="clear">Clear log</button></div>
@@ -50,7 +50,7 @@ $("start").addEventListener("click",async()=>{
  if(!file&&!diskFile){status("Select an ISO or hard disk image first.",true);return;}
  const cores=Number($("cores").value);
  if(!Number.isInteger(cores)||cores<1||cores>16){status("CPU cores must be between 1 and 16.",true);return;}
- $("start").disabled=true;$("log").textContent="";setRunning(true);status("Reading ISO into browser memory…");
+ $("start").disabled=true;$("log").textContent="";setRunning(true);status(file?"Reading ISO into browser memory…":"Reading disk image into browser memory…");
  try{
   const arch=$("arch").value;
   const staged=[];
