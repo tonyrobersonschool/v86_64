@@ -11,17 +11,17 @@ const STORAGE_INTERFACES = new Set(["ide", "scsi", "nvme", "virtio"]);
 export const QEMU_CONFIG_CAPABILITIES = Object.freeze({
     cpuCores: true,
     bootOrder: true,
-    uefiFirmwarePicker: false,
+    uefiFirmwarePicker: true,
     jitCache: true,
     architectures: Object.freeze(["x86_64", "aarch64", "m68k", "ppc", "ppc64", "riscv64"]),
 });
 export const QEMU_TARGETS = Object.freeze({
     x86_64: { binary: "qemu-system-x86_64", machine: "q35", cdrom_interface: "ide", bios: "/pack/bios-256k.bin", uefi_bios: "/pack/edk2-x86_64-code.fd", label: "x86_64 (Intel/AMD)" },
-    aarch64: { binary: "qemu-system-aarch64", machine: "virt", cdrom_interface: "scsi", bios: "/pack/edk2-aarch64-code.fd", uefi_bios: "/pack/edk2-aarch64-code.fd", label: "ARM64 (AArch64)" },
+    aarch64: { binary: "qemu-system-aarch64", machine: "virt", cdrom_interface: "scsi", bios: "/pack/edk2-aarch64-code.fd", label: "ARM64 (AArch64)" },
     m68k: { binary: "qemu-system-m68k", machine: "q800", cdrom_interface: "scsi", requires_bios: true, label: "Motorola 68k" },
     ppc: { binary: "qemu-system-ppc", machine: "mac99", cdrom_interface: "ide", bios: "/pack/openbios-ppc", label: "PowerPC 32-bit" },
     ppc64: { binary: "qemu-system-ppc64", machine: "pseries", cdrom_interface: "scsi", bios: "/pack/slof.bin", label: "PowerPC 64-bit" },
-    riscv64: { binary: "qemu-system-riscv64", machine: "virt", cdrom_interface: "scsi", bios: "/pack/edk2-risc-code.fd", uefi_bios: "/pack/edk2-risc-code.fd", label: "RISC-V 64-bit" },
+    riscv64: { binary: "qemu-system-riscv64", machine: "virt", cdrom_interface: "scsi", bios: "/pack/edk2-risc-code.fd", label: "RISC-V 64-bit" },
 });
 
 function safe_path(value, label) {
@@ -61,8 +61,8 @@ export function build_qemu_args(options = {}) {
     if(o.cpu) args.push("-cpu", o.cpu);
     if(bios) args.push("-bios", safe_path(bios, "bios"));
     if(boot_order) args.push("-boot", "order=" + boot_order);
-    const needs_virtio_scsi = o.cdrom && target.cdrom_interface === "scsi" && architecture !== "m68k" ||
-        (o.disks || []).some(disk => disk.interface === "scsi" && architecture !== "m68k");
+    const needs_virtio_scsi = (o.cdrom && target.cdrom_interface === "scsi" && architecture !== "m68k") ||
+        (o.disks || []).some(disk => disk && disk.interface === "scsi" && architecture !== "m68k");
     if(needs_virtio_scsi) args.push("-device", "virtio-scsi-pci,id=checkerScsi0");
     if(o.cdrom) {
         const cdrom = safe_path(o.cdrom, "cdrom");
