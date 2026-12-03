@@ -16,12 +16,12 @@ export const QEMU_CONFIG_CAPABILITIES = Object.freeze({
     architectures: Object.freeze(["x86_64", "aarch64", "m68k", "ppc", "ppc64", "riscv64"]),
 });
 export const QEMU_TARGETS = Object.freeze({
-    x86_64: { binary: "qemu-system-x86_64", machine: "q35", label: "x86_64 (Intel/AMD)" },
-    aarch64: { binary: "qemu-system-aarch64", machine: "virt", label: "ARM64 (AArch64)" },
-    m68k: { binary: "qemu-system-m68k", machine: "q800", label: "Motorola 68k" },
-    ppc: { binary: "qemu-system-ppc", machine: "mac99", label: "PowerPC 32-bit" },
-    ppc64: { binary: "qemu-system-ppc64", machine: "pseries", label: "PowerPC 64-bit" },
-    riscv64: { binary: "qemu-system-riscv64", machine: "virt", label: "RISC-V 64-bit" },
+    x86_64: { binary: "qemu-system-x86_64", machine: "q35", cdrom_interface: "ide", bios: "/pack/bios-256k.bin", uefi_bios: "/pack/edk2-x86_64-code.fd", label: "x86_64 (Intel/AMD)" },
+    aarch64: { binary: "qemu-system-aarch64", machine: "virt", cdrom_interface: "scsi", bios: "/pack/edk2-aarch64-code.fd", uefi_bios: "/pack/edk2-aarch64-code.fd", label: "ARM64 (AArch64)" },
+    m68k: { binary: "qemu-system-m68k", machine: "q800", cdrom_interface: "scsi", requires_bios: true, label: "Motorola 68k" },
+    ppc: { binary: "qemu-system-ppc", machine: "mac99", cdrom_interface: "ide", bios: "/pack/openbios-ppc", label: "PowerPC 32-bit" },
+    ppc64: { binary: "qemu-system-ppc64", machine: "pseries", cdrom_interface: "scsi", bios: "/pack/slof.bin", label: "PowerPC 64-bit" },
+    riscv64: { binary: "qemu-system-riscv64", machine: "virt", cdrom_interface: "scsi", bios: "/pack/edk2-risc-code.fd", uefi_bios: "/pack/edk2-risc-code.fd", label: "RISC-V 64-bit" },
 });
 
 function safe_path(value, label) {
@@ -41,6 +41,9 @@ export function build_qemu_args(options = {}) {
     if(!Number.isInteger(memory_mib) || memory_mib < 64) throw new RangeError("memory_mib must be an integer of at least 64");
     if(!Array.isArray(o.disks || []) || !Array.isArray(o.extra_args || [])) throw new TypeError("disks and extra_args must be arrays");
     const machine = o.machine || target.machine;
+    if(target.requires_bios && !o.bios) throw new Error("This machine requires a user-supplied firmware ROM image.");
+    if(o.uefi && !target.uefi_bios) throw new Error("UEFI firmware is not configured for this architecture.");
+    const bios = o.bios || (o.uefi ? target.uefi_bios : target.bios);
     const cpu_cores = o.cpu_cores === undefined ? 1 : o.cpu_cores;
     if(!Number.isInteger(cpu_cores) || cpu_cores < 1 || cpu_cores > 256) {
         throw new RangeError("cpu_cores must be an integer between 1 and 256");
@@ -56,19 +59,37 @@ export function build_qemu_args(options = {}) {
     const args = ["-machine", machine, "-m", String(memory_mib), "-smp", String(cpu_cores),
         "-accel", "tcg,tb-size=" + String(jit_cache_mib)];
     if(o.cpu) args.push("-cpu", o.cpu);
+    if(bios) args.push("-bios", safe_path(bios, "bios"));
     if(boot_order) args.push("-boot", "order=" + boot_order);
-    if(o.cdrom) args.push("-drive", "file=" + safe_path(o.cdrom, "cdrom") + ",media=cdrom,if=ide,readonly=on");
+    const needs_virtio_scsi = o.cdrom && target.cdrom_interface === "scsi" && architecture !== "m68k" ||
+        (o.disks || []).some(disk => disk.interface === "scsi" && architecture !== "m68k");
+    if(needs_virtio_scsi) args.push("-device", "virtio-scsi-pci,id=checkerScsi0");
+    if(o.cdrom) {
+        const cdrom = safe_path(o.cdrom, "cdrom");
+        if(target.cdrom_interface === "scsi") {
+            args.push("-drive", "file=" + cdrom + ",media=cdrom,if=none,id=checkerCdrom,readonly=on");
+            args.push("-device", architecture === "m68k" ? "scsi-cd,scsi-id=3,drive=checkerCdrom" : "scsi-cd,drive=checkerCdrom,bus=checkerScsi0.0");
+        } else {
+            args.push("-drive", "file=" + cdrom + ",media=cdrom,if=ide,readonly=on");
+        }
+    }
     let index = 0;
     for(const disk of o.disks || []) {
         if(!disk || !STORAGE_INTERFACES.has(disk.interface || "virtio")) throw new TypeError("Each disk needs interface ide, scsi, nvme, or virtio");
         const path = safe_path(disk.path, "disk path");
         const format = disk.format || "raw";
         const id = "checkerDisk" + index++;
-        if(disk.interface === "nvme" || disk.interface === "scsi") {
+        if(disk.interface === "nvme") {
             args.push("-drive", "if=none,id=" + id + ",file=" + path + ",format=" + format);
-            args.push("-device", (disk.interface === "nvme" ? "nvme" : "scsi-hd") + ",drive=" + id);
+            args.push("-device", "nvme,drive=" + id + ",serial=checker" + index);
+        } else if(disk.interface === "scsi") {
+            args.push("-drive", "if=none,id=" + id + ",file=" + path + ",format=" + format);
+            args.push("-device", architecture === "m68k" ? "scsi-hd,scsi-id=" + index + ",drive=" + id : "scsi-hd,drive=" + id + ",bus=checkerScsi0.0");
+        } else if(disk.interface === "virtio") {
+            args.push("-drive", "if=none,id=" + id + ",file=" + path + ",format=" + format);
+            args.push("-device", "virtio-blk-pci,drive=" + id);
         } else {
-            args.push("-drive", "file=" + path + ",format=" + format + ",if=" + (disk.interface || "virtio"));
+            args.push("-drive", "file=" + path + ",format=" + format + ",if=ide");
         }
     }
     for(const arg of o.extra_args || []) {
