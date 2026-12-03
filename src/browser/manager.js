@@ -1059,8 +1059,9 @@ export function init_manager(options)
         if(selected.method === 0) blob = compressed;
         else if(selected.method === 8)
         {
-            if(typeof DecompressionStream !== "function") throw new Error("This browser cannot decompress ZIP here. Extract the ISO first and select the .iso file.");
-            try { blob = await new Response(compressed.stream().pipeThrough(new DecompressionStream("deflate-raw"))).blob(); }
+            const DecompressionStreamClass = window["DecompressionStream"];
+            if(typeof DecompressionStreamClass !== "function") throw new Error("This browser cannot decompress ZIP here. Extract the ISO first and select the .iso file.");
+            try { blob = await new Response(compressed.stream().pipeThrough(new DecompressionStreamClass("deflate-raw"))).blob(); }
             catch(error) { throw new Error("ZIP decompression failed in this browser. Extract the ISO first and select the .iso file."); }
         }
         else throw new Error("Unsupported ZIP compression method. Extract the ISO first and select the .iso file.");
