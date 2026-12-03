@@ -69,8 +69,8 @@ export function start_qemu_wasm(options = {}) {
         preRun.push(function() {
             const FS = module_config.FS;
             const parent = path.slice(0, path.lastIndexOf("/")) || "/";
-            try { FS.mkdirTree(parent); } catch(e) {}
-            FS.writeFile(path, staged.data);
+            try { FS["mkdirTree"](parent); } catch(e) {}
+            FS["writeFile"](path, staged.data);
         });
     }
     const module_config = {
