@@ -34,9 +34,9 @@ export const CHECKER_VM_TEMPLATES = [
         architectures: ["x86-32"],
         suggestedMemoryMiB: 64,
         suggestedDiskGiB: 2,
-        media: ["boot floppy + ISO"],
+        media: ["ISO"],
         status: "untested",
-        notes: "The supplied Windows 95B CD image is not El Torito bootable. Attach a compatible boot floppy image and the CD; this template does not bundle either image.",
+        notes: "The ISO boots in the user’s UTM setup; Checker’s VM still has an unresolved Windows Setup failure at KRNL386.EXE. Use a legacy PC machine and IDE CD/DVD; do not require a boot floppy by default.",
     },
     {
         id: "windows-98",
