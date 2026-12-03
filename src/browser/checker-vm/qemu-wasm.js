@@ -128,9 +128,21 @@ export function start_qemu_wasm(options = {}) {
     };
     globalThis.Module = module_config;
     const script = document.createElement("script");
-    script.src = script_url;
-    script.async = true;
-    script.onerror = () => o.onError?.(new Error("Unable to load QEMU-Wasm runtime: " + script_url));
-    document.head.appendChild(script);
-    return { module: module_config, script };
+    const loader = o.data_loader_url ? document.createElement("script") : null;
+    const load_runtime = () => {
+        script.src = script_url;
+        script.async = true;
+        script.onerror = () => o.onError?.(new Error("Unable to load QEMU-Wasm runtime: " + script_url));
+        document.head.appendChild(script);
+    };
+    if(loader) {
+        loader.src = o.data_loader_url;
+        loader.async = false;
+        loader.onerror = () => o.onError?.(new Error("Unable to load QEMU-Wasm data package: " + o.data_loader_url));
+        loader.onload = load_runtime;
+        document.head.appendChild(loader);
+    } else {
+        load_runtime();
+    }
+    return { module: module_config, script, loader };
 }
