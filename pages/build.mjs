@@ -29,11 +29,14 @@ const site = JSON.parse(fs.readFileSync(path.join(here, "site.json"), "utf8"));
 const out = path.resolve(arg("--out", path.join(root, "_site")));
 const catalogue = arg("--catalogue", process.env.V86_CATALOGUE_URL || site.catalogue_url);
 const site_url = (process.env.V86_SITE_URL || site.site_url).replace(/\/?$/, "/");
+const qemu_runtime = arg("--qemu-runtime", process.env.CHECKERS_QEMU_RUNTIME || "");
 
 const FILES = [
     "_headers",
     "v86.css",
     "classic-mac-boot-test.html",
+    "vm-console.html",
+    "src/browser/checker-vm/qemu-wasm.js",
     "coi-serviceworker.js",
     "classic-mac-boot-worker.js",
     "classic-mac-engine/BasiliskII.js",
@@ -54,7 +57,7 @@ const FILES = [
     "icons/icon-192.png",
     "icons/icon-512.png",
 ];
-const REQUIRED = new Set(["v86.css", "classic-mac-boot-test.html", "coi-serviceworker.js", "classic-mac-boot-worker.js", "classic-mac-engine/BasiliskII.js", "classic-mac-engine/BasiliskII.wasm", "build/v86_all.js", "build/libv86.js", "build/v86.wasm", "bios/seabios.bin", "bios/vgabios.bin"]);
+const REQUIRED = new Set(["v86.css", "classic-mac-boot-test.html", "vm-console.html", "src/browser/checker-vm/qemu-wasm.js", "coi-serviceworker.js", "classic-mac-boot-worker.js", "classic-mac-engine/BasiliskII.js", "classic-mac-engine/BasiliskII.wasm", "build/v86_all.js", "build/libv86.js", "build/v86.wasm", "bios/seabios.bin", "bios/vgabios.bin"]);
 
 fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(out, { recursive: true });
@@ -74,6 +77,34 @@ for(const file of FILES)
 const has_image = fs.existsSync(path.join(here, site.image));
 if(has_image) fs.copyFileSync(path.join(here, site.image), path.join(out, site.image));
 else console.warn(`pages/${site.image} is missing: no preview image`);
+// Publish QEMU-Wasm artifacts only when the workflow supplied a complete runtime bundle.
+// Each architecture directory must retain its JS, Wasm, worker, data, and loader files together.
+if(qemu_runtime)
+{
+    const runtime_root = path.resolve(qemu_runtime);
+    if(!fs.existsSync(runtime_root)) throw new Error(`QEMU runtime directory is missing: ${runtime_root}`);
+    const targets = new Set(["x86_64", "aarch64", "ppc", "ppc64"]);
+    for(const target of targets)
+    {
+        const source = path.join(runtime_root, target);
+        if(!fs.existsSync(source)) throw new Error(`QEMU runtime target is missing: ${target}`);
+        const files = fs.readdirSync(source);
+        if(!files.some(file => file.endsWith(".wasm")) || !files.some(file => file.endsWith(".worker.js")) || !files.some(file => file.endsWith(".data")))
+        {
+            throw new Error(`QEMU runtime target ${target} is incomplete; refusing to publish a partial engine.`);
+        }
+        const destination = path.join(out, "qemu-wasm", target);
+        fs.mkdirSync(destination, { recursive: true });
+        for(const file of files)
+        {
+            if(!/^[a-zA-Z0-9._-]+$/.test(file)) throw new Error(`Unexpected QEMU runtime filename: ${file}`);
+            fs.copyFileSync(path.join(source, file), path.join(destination, file));
+        }
+    }
+    fs.writeFileSync(path.join(out, "qemu-wasm", "runtime-manifest.json"), JSON.stringify({ schema: "checkers-qemu-wasm-runtime/1", targets: Array.from(targets), files_are_colocated: true }, null, 2) + "\n");
+    console.log("Published QEMU-Wasm runtime bundle for x86_64, aarch64, ppc, and ppc64.");
+}
+
 // serve files starting with an underscore as they are
 fs.writeFileSync(path.join(out, ".nojekyll"), "");
 

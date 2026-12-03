@@ -6,10 +6,14 @@ on:
   push:
     branches: [master]
   workflow_dispatch:
+  workflow_run:
+    workflows: [Build QEMU Wasm engine]
+    types: [completed]
 
 permissions:
   actions: read
   contents: read
+  actions: read
   pages: write
   id-token: write
 
@@ -19,9 +23,48 @@ concurrency:
 
 jobs:
   build:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
+
+      - name: Resolve QEMU-Wasm artifact run
+        id: qemu_run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          TRIGGER_RUN_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          if [ "$EVENT_NAME" = "workflow_run" ]; then
+            echo "run_id=$TRIGGER_RUN_ID" >> "$GITHUB_OUTPUT"
+          else
+            run_id=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/qemu-wasm.yml/runs?branch=feature%2Fqemu-wasm-backend-integration&status=success&per_page=1" --jq '.workflow_runs[0].id // empty')
+            echo "run_id=$run_id" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Download QEMU-Wasm runtime artifacts
+        if: steps.qemu_run.outputs.run_id != ''
+        uses: actions/download-artifact@v7
+        with:
+          run-id: ${{ steps.qemu_run.outputs.run_id }}
+          pattern: checkers-qemu-wasm-*
+          path: qemu-wasm/runtime
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
+
+      - name: Arrange architecture runtime directories
+        if: steps.qemu_run.outputs.run_id != ''
+        run: |
+          set -euxo pipefail
+          for target in x86_64 aarch64 ppc ppc64; do
+            source="qemu-wasm/runtime/checkers-qemu-wasm-$target"
+            test -d "$source"
+            mkdir -p "qemu-wasm/runtime/$target"
+            cp -a "$source/." "qemu-wasm/runtime/$target/"
+            rm -rf "$source"
+          done
 
       - uses: actions/setup-node@v7
         with:
@@ -36,7 +79,12 @@ jobs:
         run: make all build/v86-fallback.wasm
 
       - name: Assemble site
-        run: node pages/build.mjs --out _site
+        run: |
+          if [ -d qemu-wasm/runtime/x86_64 ]; then
+            node pages/build.mjs --out _site --qemu-runtime qemu-wasm/runtime
+          else
+            node pages/build.mjs --out _site
+          fi
         env:
           # repository variables override pages/site.json
           V86_SITE_URL: ${{ vars.V86_SITE_URL }}
