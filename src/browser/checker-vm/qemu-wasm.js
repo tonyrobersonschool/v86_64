@@ -23,7 +23,7 @@ export function build_qemu_args(options = {}) {
     const architecture = o.architecture || "x86_64";
     const target = QEMU_TARGETS[architecture];
     if(!target) throw new RangeError("Unsupported QEMU target: " + architecture);
-    const memory_mib = o.memory_mib === undefined ? 1024 : o.memory_mib;
+    const memory_mib = o["memory_mib"] === undefined ? 1024 : o["memory_mib"];
     if(!Number.isInteger(memory_mib) || memory_mib < 64) throw new RangeError("memory_mib must be an integer of at least 64");
     if(!Array.isArray(o.disks || []) || !Array.isArray(o.extra_args || [])) throw new TypeError("disks and extra_args must be arrays");
     const machine = o.machine || target.machine;
@@ -55,8 +55,8 @@ export function build_qemu_args(options = {}) {
  */
 export function start_qemu_wasm(options = {}) {
     const o = options;
-    const script_url = safe_path(o.script_url, "script_url");
-    const wasm_url = safe_path(o.wasm_url, "wasm_url");
+    const script_url = safe_path(o["script_url"], "script_url");
+    const wasm_url = safe_path(o["wasm_url"], "wasm_url");
     const args = o.args === undefined ? [] : o.args;
     if(!Array.isArray(args) || args.some(arg => typeof arg !== "string")) throw new TypeError("args must be an array of strings");
     if(typeof document === "undefined") throw new Error("QEMU-Wasm must be started in a browser document");
