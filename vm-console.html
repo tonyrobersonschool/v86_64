@@ -16,7 +16,9 @@
 <div class="field"><label for="arch">Architecture</label><select id="arch"><option value="x86_64">x86_64 · Intel / AMD</option><option value="aarch64">AArch64 · ARM 64-bit</option><option value="m68k">Motorola 68k</option><option value="ppc">PowerPC · 32-bit</option><option value="ppc64">PowerPC · 64-bit</option><option value="riscv64">RISC-V · 64-bit</option></select></div>
 <div class="field"><label for="machine">Machine / chipset</label><select id="machine"><option value="q35">Q35 / ICH9 (modern PC)</option><option value="pc">i440FX / PIIX3 (legacy PC)</option></select></div>
 <div class="field"><label for="memory">Memory (MiB)</label><input id="memory" type="number" min="64" max="16384" step="64" value="1024"></div>
-<div class="field"><label for="cpu">CPU model</label><input id="cpu" value="" placeholder="QEMU default (or e.g. max, qemu64, pentium)"></div>\n<div class="field"><label for="firmware">Firmware / ROM (optional; required for Quadra 800)</label><input id="firmware" type="file" accept=".rom,.bin,.fd,application/octet-stream"></div>\n<div class="field"><label for="uefi">UEFI boot</label><input id="uefi" type="checkbox"></div>
+<div class="field"><label for="cpu">CPU model</label><input id="cpu" value="" placeholder="QEMU default (or e.g. max, qemu64, pentium)"></div>
+<div class="field"><label for="firmware">Firmware / ROM (optional; required for Quadra 800)</label><input id="firmware" type="file" accept=".rom,.bin,.fd,application/octet-stream"></div>
+<div class="field"><label for="uefi">UEFI boot</label><input id="uefi" type="checkbox"></div>
 <div class="field"><label for="cores">CPU cores</label><input id="cores" type="number" min="1" max="16" value="1"></div>
 <div class="field"><label for="jit">JIT / TCG cache (MiB)</label><input id="jit" type="number" min="1" max="4096" step="1" value="64"></div>
 <div class="field"><label for="bootdev">Boot device</label><select id="bootdev"><option value="cdrom">CD/DVD Image</option><option value="disk">Drive Image</option><option value="none">None</option></select></div>
@@ -43,7 +45,11 @@ $("disk").addEventListener("change",()=>{$("start").disabled=running||!hasBootMe
 $("bootdev").addEventListener("change",()=>{$("start").disabled=running||!hasBootMedia();status(hasBootMedia()?"Boot device configured.":"Select media for the selected boot device.")});
 $("arch").addEventListener("change",()=>{
  $("arch-label").textContent=$("arch").value;
- const arch=$("arch").value;const isX86=arch==="x86_64";\n $("uefi").disabled=!QEMU_TARGETS[arch].uefi_bios;\n if($("uefi").disabled)$("uefi").checked=false;\n $("memory").max=arch==="m68k"?"1024":"16384";if(Number($("memory").value)>Number($("memory").max))$("memory").value=$("memory").max;\n $("cores").max=arch==="m68k"?"1":"16";if(Number($("cores").value)>Number($("cores").max))$("cores").value=$("cores").max;
+ const arch=$("arch").value;const isX86=arch==="x86_64";
+ $("uefi").disabled=!QEMU_TARGETS[arch].uefi_bios;
+ if($("uefi").disabled)$("uefi").checked=false;
+ $("memory").max=arch==="m68k"?"1024":"16384";if(Number($("memory").value)>Number($("memory").max))$("memory").value=$("memory").max;
+ $("cores").max=arch==="m68k"?"1":"16";if(Number($("cores").value)>Number($("cores").max))$("cores").value=$("cores").max;
  $("machine").innerHTML=isX86?'<option value="q35">Q35 / ICH9 (modern PC)</option><option value="pc">i440FX / PIIX3 (legacy PC)</option>':'<option value="'+QEMU_TARGETS[arch].machine+'">'+QEMU_TARGETS[$("arch").value].machine+' (default)</option>';
 });
 
@@ -51,7 +57,8 @@ $("start").addEventListener("click",async()=>{
  const file=$("iso").files[0];
  const diskFile=$("disk").files[0];
  const bootDevice=$("bootdev").value;
- if($("arch").value==="m68k"&&!firmwareFile){status("Attach a Quadra 800 ROM image to boot the M68K machine.",true);return;}\n if(bootDevice==="cdrom"&&!file){status("Choose a CD/DVD ISO for the selected boot device.",true);return;}
+ if($("arch").value==="m68k"&&!firmwareFile){status("Attach a Quadra 800 ROM image to boot the M68K machine.",true);return;}
+ if(bootDevice==="cdrom"&&!file){status("Choose a CD/DVD ISO for the selected boot device.",true);return;}
  if(bootDevice==="disk"&&!diskFile){status("Choose a hard disk image for the selected boot device.",true);return;}
  const cores=Number($("cores").value);const memory=Number($("memory").value);const jit=Number($("jit").value);
  if(!Number.isInteger(cores)||cores<1||cores>16){status("CPU cores must be between 1 and 16.",true);return;}
