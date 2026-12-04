@@ -34,8 +34,9 @@ export const CHECKER_VM_TEMPLATES = [
         architectures: ["x86-32"],
         suggestedMemoryMiB: 64,
         suggestedDiskGiB: 2,
-        media: ["floppy", "iso"],
+        media: ["boot floppy + ISO"],
         status: "untested",
+        notes: "The supplied Windows 95B CD image is not El Torito bootable. Attach a compatible boot floppy image and the CD; this template does not bundle either image.",
     },
     {
         id: "windows-98",
@@ -54,8 +55,9 @@ export const CHECKER_VM_TEMPLATES = [
         architectures: ["x86-32"],
         suggestedMemoryMiB: 256,
         suggestedDiskGiB: 8,
-        media: ["floppy", "iso"],
+        media: ["bootable ISO"],
         status: "untested",
+        notes: "The supplied Windows 2000 Professional ISO has an El Torito boot record and should boot from the virtual CD-ROM. Installer media remains user-provided.",
     },
     {
         id: "windows-xp",
