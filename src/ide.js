@@ -1796,14 +1796,22 @@ IDEInterface.prototype.do_write = function()
 
     //dbg_log(hex_dump(data), LOG_DISK);
     dbg_assert(this.data_length % 512 === 0);
-    this.ata_advance(this.current_command, this.data_length / 512);
-    this.push_irq();
-
-    this.buffer.set(this.write_dest, data, function()
+    const byte_count = this.data_length;
+    this.report_io_diagnostic("write", "start", this.write_dest, byte_count);
+    this.buffer.set(this.write_dest, data, error =>
     {
+        if(error)
+        {
+            this.report_io_diagnostic("write", "error", this.write_dest, byte_count, error);
+            this.handle_io_error(error);
+            return;
+        }
+        this.report_io_diagnostic("write", "complete", this.write_dest, byte_count);
+        this.ata_advance(this.current_command, byte_count / 512);
+        this.status_reg = ATA_SR_DRDY|ATA_SR_DSC;
+        this.push_irq();
+        this.report_write(byte_count);
     });
-
-    this.report_write(this.data_length);
 };
 
 IDEInterface.prototype.atapi_read = function(cmd)
@@ -1865,8 +1873,9 @@ IDEInterface.prototype.atapi_read = function(cmd)
         this.status_reg = ATA_SR_DRDY|ATA_SR_DSC|ATA_SR_BSY;
         this.report_read_start();
 
-        this.read_buffer(start, byte_count, (data) =>
+        this.read_buffer(start, byte_count, (data, error) =>
         {
+            if(error) { this.handle_io_error(error); return; }
             if(LOG_DETAILS & LOG_DETAIL_RW)
             {
                 dbg_log(this.name + ": CD read: data arrived", LOG_DISK);
@@ -1920,8 +1929,9 @@ IDEInterface.prototype.atapi_read_dma = function(cmd)
         this.status_reg = ATA_SR_DRDY|ATA_SR_DSC|ATA_SR_BSY;
         this.report_read_start();
 
-        this.read_buffer(start, byte_count, (data) =>
+        this.read_buffer(start, byte_count, (data, error) =>
         {
+            if(error) { this.handle_io_error(error); return; }
             dbg_log(this.name + ": atapi_read_dma: Data arrived", LOG_DISK);
             this.report_read_end(byte_count);
             this.status_reg = ATA_SR_DRDY|ATA_SR_DSC|ATA_SR_DRQ;
@@ -2288,8 +2298,9 @@ IDEInterface.prototype.ata_read_sectors = function(cmd)
         this.status_reg = ATA_SR_DRDY|ATA_SR_BSY;
         this.report_read_start();
 
-        this.read_buffer(start, byte_count, (data) =>
+        this.read_buffer(start, byte_count, (data, error) =>
         {
+            if(error) { this.handle_io_error(error); return; }
             if(LOG_DETAILS & LOG_DETAIL_RW)
             {
                 dbg_log(this.name + ": ata_read: Data arrived", LOG_DISK);
@@ -2352,8 +2363,9 @@ IDEInterface.prototype.do_ata_read_sectors_dma = function()
 
     var orig_prdt_start = this.channel.prdt_addr;
 
-    this.read_buffer(start, byte_count, (data) =>
+    this.read_buffer(start, byte_count, (data, error) =>
     {
+        if(error) { this.handle_io_error(error); return; }
         if(LOG_DETAILS & LOG_DETAIL_RW_DMA)
         {
             dbg_log(this.name + ": do_ata_read_sectors_dma: Data arrived", LOG_DISK);
@@ -2522,8 +2534,16 @@ IDEInterface.prototype.do_ata_write_sectors_dma = function()
 
     dbg_assert(offset === buffer.length);
 
-    this.buffer.set(start, buffer, () =>
+    this.report_io_diagnostic("write-dma", "start", start, byte_count);
+    this.buffer.set(start, buffer, error =>
     {
+        if(error)
+        {
+            this.report_io_diagnostic("write-dma", "error", start, byte_count, error);
+            this.handle_io_error(error);
+            return;
+        }
+        this.report_io_diagnostic("write-dma", "complete", start, byte_count);
         if(LOG_DETAILS & LOG_DETAIL_RW_DMA)
         {
             dbg_log(this.name + ": DMA write completed", LOG_DISK);
@@ -2533,9 +2553,8 @@ IDEInterface.prototype.do_ata_write_sectors_dma = function()
         this.push_irq();
         this.channel.dma_status &= ~1;
         this.current_command = -1;
+        this.report_write(byte_count);
     });
-
-    this.report_write(byte_count);
 };
 
 IDEInterface.prototype.get_chs = function()
@@ -2814,13 +2833,41 @@ IDEInterface.prototype.report_write = function(byte_count)
     this.bus.send("ide-write-end", [this.channel_nr, byte_count, sector_count]);
 };
 
+IDEInterface.prototype.handle_io_error = function(error)
+{
+    console.error(this.name + ": virtual disk I/O failed", error);
+    this.error_reg = ATA_ER_ABRT;
+    this.status_reg = ATA_SR_DRDY|ATA_SR_DSC|ATA_SR_ERR;
+    this.data_pointer = 0;
+    if(this.channel) this.channel.dma_status &= ~1;
+    this.current_command = -1;
+    this.push_irq();
+};
+
+IDEInterface.prototype.report_io_diagnostic = function(operation, phase, start, length, error = null)
+{
+    this.bus.send("ide-io-diagnostic", {
+        time: Date.now(),
+        device: this.name,
+        operation,
+        phase,
+        lba: Math.floor(start / this.sector_size),
+        byte_offset: start,
+        byte_length: length,
+        command: this.current_command,
+        status: this.status_reg,
+        error: error ? String(error.message || error) : null,
+    });
+};
+
 IDEInterface.prototype.read_buffer = function(start, length, callback)
 {
     const id = this.last_io_id++;
+    this.report_io_diagnostic("read", "start", start, length);
     const abort = new AbortController();
     this.in_progress_io_ids.set(id, abort);
 
-    this.buffer.get(start, length, data =>
+    this.buffer.get(start, length, (data, error) =>
     {
         if(this.cancelled_io_ids.delete(id))
         {
@@ -2831,7 +2878,8 @@ IDEInterface.prototype.read_buffer = function(start, length, callback)
         const removed = this.in_progress_io_ids.delete(id);
         dbg_assert(removed);
 
-        callback(data);
+        this.report_io_diagnostic("read", error ? "error" : "complete", start, length, error);
+        callback(data, error);
     }, { signal: abort.signal });
 };
 

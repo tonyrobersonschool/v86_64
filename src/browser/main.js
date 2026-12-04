@@ -1159,8 +1159,10 @@ function init_ui(profile, settings, emulator)
             running_time += delta_time;
             last_tick = now;
 
-            $("speed").textContent = (last_ips / 1000 / delta_time).toFixed(1);
+            const current_mips = last_ips / 1000 / delta_time;
+            $("speed").textContent = current_mips.toFixed(1);
             $("avg_speed").textContent = (total_instructions / 1000 / running_time).toFixed(1);
+            record_vm_diagnostic({ type: "cpu", speed_mips: Number(current_mips.toFixed(1)), total_instructions, running_time_ms: running_time });
             $("running_time").textContent = format_timestamp(running_time / 1000 | 0);
         }
     }
@@ -1228,6 +1230,37 @@ function init_ui(profile, settings, emulator)
         write: 0,
         write_sectors: 0,
     };
+
+    const vm_diagnostics = [];
+    const MAX_VM_DIAGNOSTICS = 1500;
+    function record_vm_diagnostic(entry)
+    {
+        vm_diagnostics.push({ time: new Date().toISOString(), ...entry });
+        if(vm_diagnostics.length > MAX_VM_DIAGNOSTICS) vm_diagnostics.shift();
+    }
+    emulator.add_listener("ide-io-diagnostic", args => record_vm_diagnostic({ type: "ide-io", ...args }));
+    const diagnostics_button = document.createElement("button");
+    diagnostics_button.type = "button";
+    diagnostics_button.textContent = "Download VM diagnostics";
+    diagnostics_button.title = "Export recent IDE operations and CPU activity for troubleshooting";
+    diagnostics_button.addEventListener("click", () => {
+        const report = {
+            generated_at: new Date().toISOString(),
+            running: emulator.is_running(),
+            speed_mips: Number($("speed").textContent) || 0,
+            average_speed_mips: Number($("avg_speed").textContent) || 0,
+            storage: { ...stats_storage },
+            events: vm_diagnostics.slice(),
+        };
+        const blob = new Blob([JSON.stringify(report, null, 2)], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = "checkers-vm-diagnostics-" + new Date().toISOString().replace(/[:.]/g, "-") + ".json";
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+    });
+    $("info_storage").appendChild(diagnostics_button);
 
     $("ide_type").textContent = settings.cdrom ? " (CD-ROM)" : " (hard disk)";
 
