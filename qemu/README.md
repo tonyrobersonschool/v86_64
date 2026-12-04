@@ -5,7 +5,7 @@ This directory documents the separate browser QEMU engine. It does not replace v
 ## Current status
 
 - QEMU Wasm build pipeline: available as a manually triggered GitHub Actions workflow.
-- Guest targets built by that workflow: x86_64 and AArch64.
+- Guest targets in the current workflow matrix: x86_64, AArch64, PowerPC 32-bit, and PowerPC 64-bit. The new PowerPC jobs are experimental and their compile results are pending.
 - Runtime integration into the Checker’s VM manager: not yet complete.
 - UTM/QEMU package import and graphics/device mapping: not yet complete.
 
@@ -18,7 +18,7 @@ The upstream QEMU Wasm port is experimental. Its browser build uses Emscripten, 
 3. Choose **Run workflow**.
 4. Download the `checkers-qemu-wasm` artifact after the run completes.
 
-The workflow pins the upstream source revision so the build is reproducible. It builds x86_64 and AArch64 separately and uploads the generated runtime files as Actions artifacts. It does not change VM profiles or deploy anything to the live site.
+The workflow pins the upstream source revision so the build is reproducible. It builds x86_64, AArch64, PowerPC 32-bit, and PowerPC 64-bit separately and uploads generated runtime files as Actions artifacts. The PowerPC targets are experimental; a successful build does not establish that a Macintosh guest boots. It does not change VM profiles or deploy anything to the live site.
 
 ## Hosting requirements
 
