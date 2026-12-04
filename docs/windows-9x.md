@@ -62,6 +62,22 @@ LASTDRIVE=F
 
 5. Save and exit, export the HD image (press the "Get hard disk image" button at the top). Restart the emulator and finish the setup procedure.
 
+## Windows 95 setup freezes or reports a KRNL386.EXE / SUWIN general protection fault
+
+For Windows 95 installation, use a conservative PC configuration before starting Setup:
+
+- Set guest RAM to **128 MiB** (do not assign multiple gigabytes to Windows 95).
+- Disable ACPI.
+- Use standard VGA with 8 MiB video RAM; do not enable virtio-gpu.
+- Boot the installation CD before the hard disk.
+- Keep the installation hard disk at or below **2 GiB** for the most compatible FAT16 setup. Larger disks require a Windows 95 OSR2/FAT32-aware partitioning path.
+- Prefer Windows 95 OSR2 or OSR2.5 media. Original retail CD images have known compatibility issues in v86; see the note in section 1.2.
+- For a patched installation path, use Patcher9x and follow its own boot-floppy instructions.
+
+Checker’s VM provides this configuration as **Edit VM → System → Windows 95 / 98 install**. The preset changes only virtual hardware settings; it does not format, replace, or delete attached disk images.
+
+If Setup has already failed, power off the VM, apply the preset, and restart Setup from the beginning on the same blank target disk. Do not resume from a partially copied installation after changing the virtual hardware.
+
 ## 2. Troubleshooting
 
 ### 2.1 "Windows protection" errors during startup
