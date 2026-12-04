@@ -4,14 +4,24 @@ on:
   push:
     branches:
       - checkers-vm-qemu-engine
+      - master
       - feature/integrated-macintosh-support
       - feature/qemu-wasm-backend-integration
       - feature/qemu-wasm-site-runtime-integration
+      - feature/qemu-wasm-hardware-config
     paths:
       - '.github/workflows/qemu-wasm.yml'
       - 'qemu/**'
       - 'src/browser/checker-vm/**'
       - 'src/browser/manager.js'
+  pull_request:
+    paths:
+      - '.github/workflows/qemu-wasm.yml'
+      - 'qemu/**'
+      - 'src/browser/checker-vm/**'
+      - 'src/browser/manager.js'
+      - 'vm-console.html'
+      - 'pages/build.mjs'
   workflow_dispatch:
 
 permissions:
@@ -42,6 +52,12 @@ jobs:
           - target: ppc64
             qemu_target: ppc64-softmmu
             binary: qemu-system-ppc64
+          - target: m68k
+            qemu_target: m68k-softmmu
+            binary: qemu-system-m68k
+          - target: riscv64
+            qemu_target: riscv64-softmmu
+            binary: qemu-system-riscv64
     steps:
       - name: Check out QEMU Wasm source (pinned revision)
         uses: actions/checkout@v7
@@ -104,11 +120,20 @@ jobs:
         run: |
           set -euxo pipefail
           mkdir -p pack
-          for firmware in bios-256k.bin vgabios-stdvga.bin kvmvapic.bin linuxboot_dma.bin; do
+          for firmware in bios-256k.bin vgabios-stdvga.bin kvmvapic.bin linuxboot_dma.bin openbios-ppc slof.bin opensbi-riscv64-generic-fw_dynamic.bin; do
             if [ -f "qemu-wasm-src/pc-bios/$firmware" ]; then
               cp "qemu-wasm-src/pc-bios/$firmware" pack/
             fi
           done
+          python3 - <<'PY'
+          import bz2
+          from pathlib import Path
+          bios = Path("qemu-wasm-src/pc-bios")
+          for name in ("edk2-x86_64-code.fd", "edk2-aarch64-code.fd", "edk2-risc-code.fd"):
+              source = bios / (name + ".bz2")
+              if source.exists():
+                  (Path("pack") / name).write_bytes(bz2.decompress(source.read_bytes()))
+          PY
           docker cp pack checker-qemu-build:/pack
           docker exec checker-qemu-build /bin/sh -lc \
             "/emsdk/upstream/emscripten/tools/file_packager.py /build/$QEMU_BINARY.data --preload /pack > /build/load.js"

@@ -83,7 +83,7 @@ if(qemu_runtime)
 {
     const runtime_root = path.resolve(qemu_runtime);
     if(!fs.existsSync(runtime_root)) throw new Error(`QEMU runtime directory is missing: ${runtime_root}`);
-    const targets = new Set(["x86_64", "aarch64", "ppc", "ppc64"]);
+    const targets = new Set(["x86_64", "aarch64", "m68k", "ppc", "ppc64", "riscv64"]);
     for(const target of targets)
     {
         const source = path.join(runtime_root, target);
@@ -102,7 +102,7 @@ if(qemu_runtime)
         }
     }
     fs.writeFileSync(path.join(out, "qemu-wasm", "runtime-manifest.json"), JSON.stringify({ schema: "checkers-qemu-wasm-runtime/1", targets: Array.from(targets), files_are_colocated: true }, null, 2) + "\n");
-    console.log("Published QEMU-Wasm runtime bundle for x86_64, aarch64, ppc, and ppc64.");
+    console.log("Published QEMU-Wasm runtime bundle for x86_64, aarch64, m68k, ppc, ppc64, and riscv64.");
 }
 
 // serve files starting with an underscore as they are

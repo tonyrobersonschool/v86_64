@@ -20,6 +20,9 @@ jobs:
       - name: Test local media URL handling
         run: node --test tests/browser-local-media.test.mjs
 
+      - name: Test QEMU-Wasm arguments and VM console syntax
+        run: node --test tests/checkers-qemu-wasm.test.mjs
+
   eslint:
     name: eslint
     runs-on: ubuntu-latest

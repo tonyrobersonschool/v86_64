@@ -685,9 +685,21 @@ export function init_manager(options)
         try { local = await restore_local_files(machine); }
         catch(error) { toast("Could not restore this VM’s saved storage: " + error.message, "error"); return; }
         const state = machine_state(machine);
-        if(state === "missing" &&
-            !window.confirm(`Some images for "${machine.raw["name"]}" were not found on the server. Start anyway?`))
+        // local-* is a browser-storage key, never a fetchable site URL.
+        // Starting with a missing local image causes the guest to request a
+        // fake URL and hang at "Loading image" (usually HTTP 404).
+        for(const item of media_of(machine))
         {
+            if(is_local_media_url(item.url) && !local[item.type])
+            {
+                toast("Missing local " + media_label(item.type) + " for " + machine.raw["name"] +
+                    ". Reattach it in Settings → Storage; the VM was not started.", "error");
+                return;
+            }
+        }
+        if(state === "missing")
+        {
+            toast("One or more remote images are unavailable. Fix the image URL or attach the correct local file before starting.", "error");
             return;
         }
         const mem = memory_mb(machine.raw);
@@ -1000,6 +1012,62 @@ export function init_manager(options)
             attach_local_image(selected, images[0]);
         }
     });
+
+    async function extract_iso_from_zip(file)
+    {
+        // Read the ZIP directory only, then stream the ISO member. Avoid
+        // loading the whole compressed archive into one ArrayBuffer.
+        const tail_start = Math.max(0, file.size - 65557);
+        const tail = new DataView(await file.slice(tail_start).arrayBuffer());
+        let eocd = -1;
+        for(let i = tail.byteLength - 22; i >= 0; i--)
+        {
+            if(tail.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+        }
+        if(eocd < 0) throw new Error("ZIP directory not found.");
+        const entries = tail.getUint16(eocd + 10, true);
+        const directory_size = tail.getUint32(eocd + 12, true);
+        const directory_offset = tail.getUint32(eocd + 16, true);
+        if(directory_offset + directory_size > file.size) throw new Error("ZIP directory is outside the file.");
+        const directory = new DataView(await file.slice(directory_offset, directory_offset + directory_size).arrayBuffer());
+        let pos = 0;
+        let selected = null;
+        for(let i = 0; i < entries; i++)
+        {
+            if(directory.getUint32(pos, true) !== 0x02014b50) throw new Error("Invalid ZIP directory entry.");
+            const method = directory.getUint16(pos + 10, true);
+            const compressed_size = directory.getUint32(pos + 20, true);
+            const uncompressed_size = directory.getUint32(pos + 24, true);
+            const name_len = directory.getUint16(pos + 28, true);
+            const extra_len = directory.getUint16(pos + 30, true);
+            const comment_len = directory.getUint16(pos + 32, true);
+            const local_offset = directory.getUint32(pos + 42, true);
+            const name = new TextDecoder().decode(new Uint8Array(directory.buffer, directory.byteOffset + pos + 46, name_len));
+            if(/\.iso$/i.test(name))
+            {
+                if(selected) throw new Error("ZIP contains more than one ISO; select the intended ISO directly.");
+                selected = { method, compressed_size, uncompressed_size, local_offset, name };
+            }
+            pos += 46 + name_len + extra_len + comment_len;
+        }
+        if(!selected) throw new Error("No .iso file found inside the ZIP.");
+        const local_header = new DataView(await file.slice(selected.local_offset, selected.local_offset + 30).arrayBuffer());
+        if(local_header.getUint32(0, true) !== 0x04034b50) throw new Error("Invalid ZIP local-file header.");
+        const start = selected.local_offset + 30 + local_header.getUint16(26, true) + local_header.getUint16(28, true);
+        const compressed = file.slice(start, start + selected.compressed_size);
+        let blob;
+        if(selected.method === 0) blob = compressed;
+        else if(selected.method === 8)
+        {
+            const DecompressionStreamClass = window["DecompressionStream"];
+            if(typeof DecompressionStreamClass !== "function") throw new Error("This browser cannot decompress ZIP here. Extract the ISO first and select the .iso file.");
+            try { blob = await new Response(compressed.stream().pipeThrough(new DecompressionStreamClass("deflate-raw"))).blob(); }
+            catch(error) { throw new Error("ZIP decompression failed in this browser. Extract the ISO first and select the .iso file."); }
+        }
+        else throw new Error("Unsupported ZIP compression method. Extract the ISO first and select the .iso file.");
+        if(blob.size !== selected.uncompressed_size) throw new Error("Extracted ISO size does not match the ZIP directory.");
+        return new File([blob], file_name_of(selected.name), { type: "application/x-iso9660-image" });
+    }
 
     function guess_media_type(machine, file)
     {
@@ -1356,7 +1424,7 @@ export function init_manager(options)
             iso_label.appendChild(el("span", "", "ISO image (optional if using a floppy)"));
             const iso_input = el("input");
             iso_input.type = "file";
-            iso_input.accept = ".iso,application/x-iso9660-image";
+            iso_input.accept = ".iso,.zip,application/x-iso9660-image,application/zip";
             iso_label.appendChild(iso_input);
 
             const floppy_label = el("label", "field");
@@ -1441,7 +1509,7 @@ export function init_manager(options)
             {
                 const template = CHECKER_VM_TEMPLATES.find(item => item.id === picker.value);
                 if(!template) return;
-                const iso = iso_input.files && iso_input.files[0];
+                let iso = iso_input.files && iso_input.files[0];
                 const floppy = floppy_input.files && floppy_input.files[0];
                 const second_floppy = second_floppy_input.files && second_floppy_input.files[0];
                 if(!iso && !floppy && !second_floppy)
@@ -1450,11 +1518,23 @@ export function init_manager(options)
                     status.className = "hint hint-error";
                     return;
                 }
-                if(iso && !/\.iso$/i.test(iso.name))
+                if(iso && !/\.(iso|zip)$/i.test(iso.name))
                 {
-                    status.textContent = "The optical installer must be an .iso file.";
+                    status.textContent = "Select an ISO, or a ZIP archive containing exactly one ISO.";
                     status.className = "hint hint-error";
                     return;
+                }
+                if(iso && /\.zip$/i.test(iso.name))
+                {
+                    status.textContent = "Extracting the ISO from the ZIP in this browser…";
+                    status.className = "hint";
+                    try { iso = await extract_iso_from_zip(iso); }
+                    catch(error)
+                    {
+                        status.textContent = "Could not use ZIP: " + error.message;
+                        status.className = "hint hint-error";
+                        return;
+                    }
                 }
                 for(const floppy_file of [floppy, second_floppy])
                 {

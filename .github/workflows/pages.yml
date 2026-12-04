@@ -22,7 +22,7 @@ concurrency:
 
 jobs:
   build:
-    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'master')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -39,7 +39,7 @@ jobs:
           if [ "$EVENT_NAME" = "workflow_run" ]; then
             echo "run_id=$TRIGGER_RUN_ID" >> "$GITHUB_OUTPUT"
           else
-            run_id=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/qemu-wasm.yml/runs?branch=feature%2Fqemu-wasm-backend-integration&status=success&per_page=1" --jq '.workflow_runs[0].id // empty')
+            run_id=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/qemu-wasm.yml/runs?branch=master&status=success&per_page=1" --jq '.workflow_runs[0].id // empty')
             echo "run_id=$run_id" >> "$GITHUB_OUTPUT"
           fi
 
@@ -57,7 +57,7 @@ jobs:
         if: steps.qemu_run.outputs.run_id != ''
         run: |
           set -euxo pipefail
-          for target in x86_64 aarch64 ppc ppc64; do
+          for target in x86_64 aarch64 m68k ppc ppc64 riscv64; do
             source="qemu-wasm/runtime/checkers-qemu-wasm-$target"
             test -d "$source"
             mkdir -p "qemu-wasm/runtime/$target"
@@ -93,6 +93,7 @@ jobs:
           path: _site
 
   deploy:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.head_branch == 'master'
     needs: build
     runs-on: ubuntu-latest
     environment:
